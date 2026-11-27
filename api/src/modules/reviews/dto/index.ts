@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   IsArray,
+  MaxLength,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
@@ -18,6 +19,7 @@ export class CreateReviewDto {
   @ApiPropertyOptional({ example: "Excelente lugar!" })
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   comment?: string;
 
   @ApiPropertyOptional({ type: [String] })
@@ -43,6 +45,7 @@ export class UpdateReviewDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   comment?: string;
 
   @ApiPropertyOptional({ type: [String] })
@@ -53,3 +56,4 @@ export class UpdateReviewDto {
 }
 
 export { UpdateReviewStatusDto } from "./update-review-status.dto";
+export { RespondReviewDto } from "./respond-review.dto";

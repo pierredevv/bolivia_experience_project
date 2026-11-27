@@ -6,7 +6,6 @@ import 'restaurant.dart';
 /// resultado. ~25% de los slots se muestran "sin cupo" y la probabilidad crece
 /// en horarios pico (20:00-22:00).
 ///
-/// TODO: reemplazar por disponibilidad real del backend cuando exista.
 class RestaurantAvailability {
   RestaurantAvailability._();
 
@@ -19,7 +18,8 @@ class RestaurantAvailability {
   }
 
   /// Fracción de cupo ocupado (0..1). 1 = sin cupo.
-  static double bookedFraction(String restaurantId, DateTime date, String time) {
+  static double bookedFraction(
+      String restaurantId, DateTime date, String time) {
     final base = (_hash('$restaurantId-${_dayKey(date)}-$time') % 100) / 100;
     final isPeak = time.compareTo('20:00') >= 0;
     final baseBooked = 0.25 + (isPeak ? 0.12 : 0.0);

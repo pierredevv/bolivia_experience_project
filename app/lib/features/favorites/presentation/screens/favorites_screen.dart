@@ -458,7 +458,7 @@ class _FavoritePlaceCard extends StatelessWidget {
   final VoidCallback? onRemove;
   final VoidCallback? onShare;
 
-  const _FavoritePlaceCard({
+  const _FavoriteListCard({
     required this.place,
     this.onTap,
     this.onRemove,
@@ -541,6 +541,100 @@ class _FavoritePlaceCard extends StatelessWidget {
 
               // ── Info ────────────────────────────────────────────────────
               Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.neutral200,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(16),
+                        ),
+                      ),
+                      child: photoUrl != null
+                          ? ClipRRect(
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(16),
+                              ),
+                              child: Image.network(
+                                photoUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return Center(
+                                    child: Icon(Icons.image, color: AppColors.neutral400),
+                                  );
+                                },
+                              ),
+                            )
+                          : Center(
+                              child: Icon(Icons.restaurant, color: AppColors.neutral400, size: 40),
+                            ),
+                    ),
+                    // Favorite button
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: GestureDetector(
+                        onTap: onRemove,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.1),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            Icons.favorite,
+                            color: AppColors.error500,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Rating badge
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 4,
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.star, size: 12, color: AppColors.secondary500),
+                            const SizedBox(width: 2),
+                            Text(
+                              '${ratingAvg is num ? ratingAvg.toStringAsFixed(1) : '0'}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Info
+              Padding(
+                padding: const EdgeInsets.all(10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

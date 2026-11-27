@@ -303,14 +303,13 @@ describe("ReviewsService", () => {
         createdAt: new Date(),
       };
 
-      mockPrisma.review.findUnique.mockResolvedValue({ id: "review-1" });
+      mockPrisma.review.findUnique.mockResolvedValue({
+        id: "review-1",
+        place: { ownerId: "user-1" },
+      });
       mockPrisma.reviewReply.create.mockResolvedValue(mockReply);
 
-      const result = await service.respond(
-        "user-1",
-        "review-1",
-        "Thank you for your feedback!",
-      );
+      const result = await service.respond('user-1', 'review-1', 'Thank you for your feedback!', 'usuario');
 
       expect(result).toEqual(mockReply);
       expect(mockPrisma.reviewReply.create).toHaveBeenCalledWith({

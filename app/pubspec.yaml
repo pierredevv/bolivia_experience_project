@@ -57,7 +57,7 @@ dependencies:
   flutter_local_notifications: ^17.2.4
 
   # Utils
-  intl: 0.20.2
+  intl: ^0.20.3
   equatable: ^2.0.5
   dartz: ^0.10.1
   json_annotation: ^4.8.1
