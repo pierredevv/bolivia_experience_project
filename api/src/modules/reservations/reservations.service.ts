@@ -31,6 +31,56 @@ export class ReservationsService {
     return this.expireOverdue();
   }
 
+  // Libera automáticamente el escrow de reservas completadas/no-show una vez
+  // pasadas `escrow_auto_release_hours` desde la transición (ver complete()/
+  // noShow(), que ya no liberan de forma síncrona). Sin sistema de disputas
+  // en esta ronda, la liberación es incondicional una vez pasado ese tiempo.
+  @Cron("0 * * * *")
+  async handleEscrowReleaseCron() {
+    return this.releasePendingEscrow();
+  }
+
+  async releasePendingEscrow() {
+    const hours = await this.config.getInt("escrow_auto_release_hours", 48);
+    const cutoff = new Date(Date.now() - hours * 3600 * 1000);
+
+    const candidates = await this.prisma.reservation.findMany({
+      where: {
+        status: { in: ["completed", "no_show"] },
+        payments: { some: { status: "held" } },
+      },
+      include: {
+        product: true,
+        payments: { where: { status: "held" } },
+      },
+    });
+
+    let released = 0;
+    for (const reservation of candidates) {
+      const referenceDate =
+        reservation.status === "completed"
+          ? reservation.completedAt
+          : reservation.updatedAt;
+      if (!referenceDate || referenceDate > cutoff) continue;
+
+      const payment = reservation.payments[0];
+      if (!payment) continue;
+
+      await this.prisma.$transaction(async (tx) => {
+        await this.releaseAndSettle(tx, reservation, payment);
+      });
+
+      await this.notifications.notify(reservation.product!.socioId, {
+        title: "Pago liberado",
+        body: `El pago de tu reserva en ${reservation.product!.name} ya fue liberado a tu favor.`,
+        type: "settlement_released",
+        data: JSON.stringify({ reservationId: reservation.id }),
+      });
+      released++;
+    }
+    return { released };
+  }
+
   // ---------- helpers ----------
 
   private async resolveProduct(dto: CreateReservationDto) {
@@ -639,20 +689,12 @@ export class ReservationsService {
         "Solo se pueden completar reservas confirmadas",
       );
     }
-    const payment = await this.prisma.payment.findFirst({
-      where: { reservationId: id, status: "held" },
-    });
-
-    const result = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.reservation.update({
-        where: { id },
-        data: { status: "completed", completedAt: new Date() },
-      });
-      let settlement = null;
-      if (payment) {
-        settlement = await this.releaseAndSettle(tx, reservation, payment);
-      }
-      return { ...updated, settlement };
+    // El pago queda "held" — se libera por el cron de escrow
+    // (releasePendingEscrow) una vez pasadas escrow_auto_release_hours, no
+    // de forma inmediata al completar.
+    const result = await this.prisma.reservation.update({
+      where: { id },
+      data: { status: "completed", completedAt: new Date() },
     });
 
     const points = await this.gamification.grantReservationPoints(
@@ -695,20 +737,12 @@ export class ReservationsService {
         "Solo se puede marcar no-show a reservas confirmadas",
       );
     }
-    const payment = await this.prisma.payment.findFirst({
-      where: { reservationId: id, status: "held" },
-    });
-
-    const result = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.reservation.update({
-        where: { id },
-        data: { status: "no_show" },
-      });
-      let settlement = null;
-      if (payment) {
-        settlement = await this.releaseAndSettle(tx, reservation, payment);
-      }
-      return { ...updated, settlement };
+    // El pago queda "held" — se libera por el cron de escrow
+    // (releasePendingEscrow) una vez pasadas escrow_auto_release_hours, no
+    // de forma inmediata al marcar no-show.
+    const result = await this.prisma.reservation.update({
+      where: { id },
+      data: { status: "no_show" },
     });
 
     await this.notifications.notify(reservation.userId, {

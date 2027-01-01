@@ -516,36 +516,77 @@ describe("ReservationsService", () => {
   });
 
   describe("complete (socio)", () => {
-    it("should complete reservation and release the escrow to a settlement", async () => {
+    it("should mark the reservation completed WITHOUT releasing the escrow immediately", async () => {
+      // Desde el cron de escrow (Fase 6): complete()/noShow() ya no liberan
+      // el pago en el momento — solo lo hace releasePendingEscrow() cuando
+      // pasan escrow_auto_release_hours. El pago debe seguir "held".
       mockPrisma.reservation.findUnique.mockResolvedValue({
         id: "res-1",
         productId: "prod-1",
-        product: { id: "prod-1", socioId: "socio-1" },
+        product: { id: "prod-1", socioId: "socio-1", name: "Mesa" },
         status: "confirmed",
       });
-      mockPrisma.payment.findFirst.mockResolvedValue({
-        id: "PAY-1",
-        status: "held",
-        subtotal: 200,
-        commissionAmount: 20,
-      });
-      mockTx.product.findUnique.mockResolvedValue({
-        id: "prod-1",
-        socioId: "socio-1",
-      });
-      mockTx.reservation.update.mockResolvedValue({
+      mockPrisma.reservation.update.mockResolvedValue({
         id: "res-1",
         status: "completed",
         completedAt: new Date(),
-      });
-      mockTx.settlement.upsert.mockResolvedValue({
-        id: "SET-1",
-        status: "released",
       });
 
       const result = await service.complete("socio-1", "res-1");
 
       expect(result.status).toBe("completed");
+      expect(mockTx.settlement.upsert).not.toHaveBeenCalled();
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("noShow (socio)", () => {
+    it("should mark the reservation no_show WITHOUT releasing the escrow immediately", async () => {
+      mockPrisma.reservation.findUnique.mockResolvedValue({
+        id: "res-1",
+        productId: "prod-1",
+        product: { id: "prod-1", socioId: "socio-1", name: "Mesa" },
+        status: "confirmed",
+      });
+      mockPrisma.reservation.update.mockResolvedValue({
+        id: "res-1",
+        status: "no_show",
+      });
+
+      const result = await service.noShow("socio-1", "res-1");
+
+      expect(result.status).toBe("no_show");
+      expect(mockTx.settlement.upsert).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("releasePendingEscrow (cron)", () => {
+    it("releases a held payment once escrow_auto_release_hours have passed", async () => {
+      const oldCompletedAt = new Date(Date.now() - 50 * 3600 * 1000); // 50h atrás
+      mockConfig.getInt.mockResolvedValue(48);
+      mockPrisma.reservation.findMany.mockResolvedValue([
+        {
+          id: "res-1",
+          productId: "prod-1",
+          status: "completed",
+          completedAt: oldCompletedAt,
+          updatedAt: oldCompletedAt,
+          product: { id: "prod-1", socioId: "socio-1", name: "Mesa" },
+          payments: [{ id: "PAY-1", status: "held", subtotal: 200, commissionAmount: 20 }],
+        },
+      ]);
+      mockTx.product.findUnique.mockResolvedValue({ id: "prod-1", socioId: "socio-1" });
+      mockTx.settlement.upsert.mockResolvedValue({ id: "SET-1", status: "released" });
+
+      const result = await service.releasePendingEscrow();
+
+      expect(result.released).toBe(1);
+      expect(mockTx.payment.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "PAY-1" },
+          data: expect.objectContaining({ status: "released" }),
+        }),
+      );
       expect(mockTx.settlement.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           create: expect.objectContaining({
@@ -556,6 +597,31 @@ describe("ReservationsService", () => {
           }),
         }),
       );
+      expect(mockNotifications.notify).toHaveBeenCalledWith(
+        "socio-1",
+        expect.objectContaining({ type: "settlement_released" }),
+      );
+    });
+
+    it("does NOT release a payment before escrow_auto_release_hours have passed", async () => {
+      const recentCompletedAt = new Date(Date.now() - 2 * 3600 * 1000); // 2h atrás
+      mockConfig.getInt.mockResolvedValue(48);
+      mockPrisma.reservation.findMany.mockResolvedValue([
+        {
+          id: "res-1",
+          productId: "prod-1",
+          status: "completed",
+          completedAt: recentCompletedAt,
+          updatedAt: recentCompletedAt,
+          product: { id: "prod-1", socioId: "socio-1", name: "Mesa" },
+          payments: [{ id: "PAY-1", status: "held", subtotal: 200, commissionAmount: 20 }],
+        },
+      ]);
+
+      const result = await service.releasePendingEscrow();
+
+      expect(result.released).toBe(0);
+      expect(mockTx.settlement.upsert).not.toHaveBeenCalled();
     });
   });
 });

@@ -10,7 +10,27 @@ import {
   IsString,
   Max,
   Min,
+  ValidateNested,
 } from "class-validator";
+import { Type } from "class-transformer";
+import { TOUR_SUBCATEGORIES } from "../../tours/tours.service";
+
+export class PriceTramoDto {
+  @ApiProperty({ example: 1 })
+  @IsInt()
+  @Min(1)
+  min: number;
+
+  @ApiProperty({ example: 4 })
+  @IsInt()
+  @Min(1)
+  max: number;
+
+  @ApiProperty({ example: 150 })
+  @IsNumber()
+  @Min(0)
+  precio: number;
+}
 
 export const PRODUCT_TYPES = [
   "hospedaje",
@@ -204,6 +224,19 @@ export class CreateProductDto {
   @IsOptional()
   @IsBoolean()
   pagoDiferido?: boolean;
+
+  // ── Tours (socio) ──
+  @ApiPropertyOptional({ enum: TOUR_SUBCATEGORIES })
+  @IsOptional()
+  @IsIn(TOUR_SUBCATEGORIES)
+  subcategoriaTour?: string;
+
+  @ApiPropertyOptional({ type: [PriceTramoDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PriceTramoDto)
+  tramosPrecio?: PriceTramoDto[];
 }
 
 export class UpdateProductDto {
@@ -376,6 +409,19 @@ export class UpdateProductDto {
   @IsOptional()
   @IsBoolean()
   pagoDiferido?: boolean;
+
+  // ── Tours (socio) ──
+  @ApiPropertyOptional({ enum: TOUR_SUBCATEGORIES })
+  @IsOptional()
+  @IsIn(TOUR_SUBCATEGORIES)
+  subcategoriaTour?: string;
+
+  @ApiPropertyOptional({ type: [PriceTramoDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PriceTramoDto)
+  tramosPrecio?: PriceTramoDto[];
 }
 
 export class QueryProductsDto {

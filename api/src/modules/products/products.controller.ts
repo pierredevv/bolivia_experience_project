@@ -66,6 +66,15 @@ export class ProductsController {
     return this.productsService.findMyProducts(userId);
   }
 
+  @Get("cancellation-policies")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("empresa", "admin")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "List active cancellation policies (for the product form)" })
+  async findCancellationPolicies() {
+    return this.productsService.findCancellationPolicies();
+  }
+
   @Get(":id")
   @ApiOperation({ summary: "Get product by id" })
   async findOne(@Param("id") id: string) {

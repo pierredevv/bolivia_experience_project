@@ -7,6 +7,8 @@ import {
   UpdateProductPremiadoDto,
   CreateSafetyZoneDto,
   UpdateSafetyZoneDto,
+  CreateCancellationPolicyDto,
+  UpdateCancellationPolicyDto,
 } from "./dto";
 import { PaginatedResponse } from "../../common/dto/pagination.dto";
 import { ReviewStatus } from "../../common/constants/review-status";
@@ -308,6 +310,67 @@ export class AdminService {
     if (!zone) throw new NotFoundException("Safety zone not found");
 
     return this.prisma.safetyZone.delete({ where: { id } });
+  }
+
+  // ---------- cancellation policies ----------
+
+  private serializeCancellationPolicy(policy: {
+    id: string;
+    name: string;
+    description: string | null;
+    rulesJson: string;
+    isActive: boolean;
+    createdAt: Date;
+  }) {
+    let rules: unknown = [];
+    try {
+      rules = JSON.parse(policy.rulesJson);
+    } catch {
+      rules = [];
+    }
+    return { ...policy, rulesJson: undefined, rules };
+  }
+
+  async listCancellationPolicies() {
+    const policies = await this.prisma.cancellationPolicy.findMany({
+      orderBy: { name: "asc" },
+    });
+    return policies.map((p) => this.serializeCancellationPolicy(p));
+  }
+
+  async createCancellationPolicy(dto: CreateCancellationPolicyDto) {
+    const policy = await this.prisma.cancellationPolicy.create({
+      data: {
+        name: dto.name,
+        description: dto.description,
+        rulesJson: JSON.stringify(dto.rules),
+        isActive: dto.isActive ?? true,
+      },
+    });
+    return this.serializeCancellationPolicy(policy);
+  }
+
+  async updateCancellationPolicy(id: string, dto: UpdateCancellationPolicyDto) {
+    const policy = await this.prisma.cancellationPolicy.findUnique({ where: { id } });
+    if (!policy) throw new NotFoundException("Cancellation policy not found");
+
+    const updated = await this.prisma.cancellationPolicy.update({
+      where: { id },
+      data: {
+        name: dto.name,
+        description: dto.description,
+        rulesJson: dto.rules ? JSON.stringify(dto.rules) : undefined,
+        isActive: dto.isActive,
+      },
+    });
+    return this.serializeCancellationPolicy(updated);
+  }
+
+  async removeCancellationPolicy(id: string) {
+    const policy = await this.prisma.cancellationPolicy.findUnique({ where: { id } });
+    if (!policy) throw new NotFoundException("Cancellation policy not found");
+
+    return this.prisma.cancellationPolicy.delete({ where: { id } });
   }
 
   // In-memory settings for MVP - can be migrated to DB later
