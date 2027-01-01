@@ -82,7 +82,7 @@ double _cachedExchangeRateUsdBob() {
 /// que se muestra hoy en pantalla (siempre USD mientras BOB/EUR/BRL no estén
 /// habilitadas). Si la moneda efectiva fuera BOB en el futuro, no hace falta
 /// convertir porque ya es la moneda nativa del dato.
-double _convertFromBob(num amountBob, String targetCode) {
+double convertFromBob(num amountBob, String targetCode) {
   if (targetCode == 'USD') {
     return amountBob / _cachedExchangeRateUsdBob();
   }
@@ -93,7 +93,7 @@ double _convertFromBob(num amountBob, String targetCode) {
 /// efectiva del usuario, convirtiendo cuando corresponde.
 String formatPrice(num amount) {
   final code = effectiveCurrencyCode();
-  final converted = _convertFromBob(amount, code);
+  final converted = convertFromBob(amount, code);
   return '${currencySymbol(code)} ${converted.toStringAsFixed(0)}';
 }
 
@@ -101,8 +101,8 @@ String formatPrice(num amount) {
 String formatPriceRange(num min, num max) {
   final code = effectiveCurrencyCode();
   final symbol = currencySymbol(code);
-  final convertedMin = _convertFromBob(min, code);
-  final convertedMax = _convertFromBob(max, code);
+  final convertedMin = convertFromBob(min, code);
+  final convertedMax = convertFromBob(max, code);
   return '$symbol ${convertedMin.toStringAsFixed(0)} - ${convertedMax.toStringAsFixed(0)}';
 }
 

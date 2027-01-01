@@ -175,7 +175,12 @@ class _CreateReservationScreenState extends ConsumerState<CreateReservationScree
           extra: {
             'reservationId': reservationId,
             'placeName': widget.placeName,
-            'amount': product.price * _partySize,
+            // Lo que realmente se cobra, según el servidor.
+            'amount': payment is Map && payment['amount'] is num
+                ? payment['amount']
+                : product.unitPrice(_partySize) * _partySize,
+            'currency':
+                payment is Map ? payment['currency']?.toString() : null,
             'partySize': _partySize,
             'date': reservation['date']?.toString() ?? DateFormat('yyyy-MM-dd').format(_selectedDate!),
             'time': reservation['time']?.toString() ?? _formatTime(_selectedTime!),
@@ -206,7 +211,8 @@ class _CreateReservationScreenState extends ConsumerState<CreateReservationScree
   @override
   Widget build(BuildContext context) {
     final product = _selectedProduct;
-    final perPerson = product?.price ?? estimatePricePerPerson(widget.priceLevel);
+    final perPerson = product?.unitPrice(_partySize) ??
+        estimatePricePerPerson(widget.priceLevel);
     final total = perPerson * _partySize;
     final isInstantanea = product?.isInstantanea ?? true;
 
@@ -286,7 +292,7 @@ class _CreateReservationScreenState extends ConsumerState<CreateReservationScree
                         Expanded(
                           child: Text(
                             isInstantanea
-                                ? 'Pago con QR al reservar. ${formatCurrency(perPerson)} por persona.'
+                                ? 'Pago al reservar. ${formatCurrency(perPerson)} por persona.'
                                 : 'El lugar debe confirmar tu solicitud antes del pago.',
                             style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                           ),
@@ -547,7 +553,7 @@ class _ProductCard extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              formatCurrency(product.price),
+              formatCurrency(product.unitPrice(1)),
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.brandDark),
             ),
           ],
@@ -581,7 +587,7 @@ class _ProductSummary extends StatelessWidget {
                 style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.brandDark)),
           ),
           Text(
-            formatCurrency(product.price),
+            formatCurrency(product.unitPrice(1)),
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.brandDark),
           ),
         ],

@@ -304,6 +304,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             reservationId: extra['reservationId']?.toString() ?? '',
             placeName: extra['placeName']?.toString() ?? '',
             amount: (extra['amount'] is num ? extra['amount'] as num : 0).toDouble(),
+            currency: extra['currency']?.toString(),
             partySize: extra['partySize'] is int ? extra['partySize'] as int : 1,
             date: extra['date']?.toString() ?? '',
             time: extra['time']?.toString() ?? '',

@@ -226,7 +226,7 @@ class MapNotifier extends StateNotifier<MapState> {
         _mapService.getNearbyPlaces(
           lat: state.userLocation!.latitude,
           lng: state.userLocation!.longitude,
-          radius: state.radiusKm,
+          radiusKm: state.radiusKm,
           categoryId: state.selectedCategoryId,
         ),
         _mapService.getSafetyZones(),

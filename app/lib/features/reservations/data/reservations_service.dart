@@ -38,10 +38,12 @@ class Reservation {
 
   bool get isInstantanea => modalidad == 'instantanea';
   bool get isSolicitud => modalidad == 'solicitud';
+
+  /// La instantánea se paga mientras está pendiente; la solicitud, recién
+  /// cuando el socio la confirma.
   bool get needsPayment =>
-      status == 'pending' &&
-      payment != null &&
-      payment!['status'] == 'pending';
+      status == (isSolicitud ? 'confirmed' : 'pending') &&
+      payment?['status'] == 'pending';
 
   factory Reservation.fromJson(Map<String, dynamic> json) {
     return Reservation(

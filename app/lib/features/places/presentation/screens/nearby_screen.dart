@@ -139,7 +139,7 @@ class _NearbyPlaceCard extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         subtitle: Text(
-          place['distance'] ?? '',
+          _formatDistance(place['distance_meters']),
           style: const TextStyle(color: AppColors.neutral600, fontSize: 12),
         ),
         trailing: const Icon(Icons.chevron_right),
@@ -149,4 +149,11 @@ class _NearbyPlaceCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String _formatDistance(dynamic meters) {
+  if (meters is! num) return '';
+  return meters < 1000
+      ? '${meters.round()} m'
+      : '${(meters / 1000).toStringAsFixed(1)} km';
 }

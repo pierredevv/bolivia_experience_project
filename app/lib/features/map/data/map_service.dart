@@ -225,13 +225,14 @@ class MapService {
   Future<List<MapPlace>> getNearbyPlaces({
     required double lat,
     required double lng,
-    double radius = 10,
+    double radiusKm = 10,
     String? categoryId,
   }) async {
     final queryParams = <String, dynamic>{
       'lat': lat,
       'lng': lng,
-      'radius': radius,
+      // La API espera metros (entre 100 y 50000).
+      'radius': (radiusKm * 1000).round().clamp(100, 50000),
     };
     if (categoryId != null) queryParams['categoryId'] = categoryId;
 
