@@ -150,6 +150,26 @@ export function useCreateEmpresaProductSlot() {
   })
 }
 
+export function useProductCancellationPolicies() {
+  return useQuery({
+    queryKey: ['product-cancellation-policies'],
+    queryFn: async () => {
+      const response = await productsApi.getCancellationPolicies()
+      return response.data.data
+    },
+  })
+}
+
+export function useEmpresaSettlements() {
+  return useQuery({
+    queryKey: ['empresa-settlements'],
+    queryFn: async () => {
+      const response = await empresaApi.getSettlements()
+      return response.data.data
+    },
+  })
+}
+
 export function useDeleteEmpresaProductSlot() {
   const queryClient = useQueryClient()
   return useMutation({

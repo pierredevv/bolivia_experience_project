@@ -124,6 +124,15 @@ export const adminApi = {
   approveBusiness: (id: string) => api.patch(`/admin/businesses/${id}/approve`),
   suspendBusiness: (id: string) => api.patch(`/admin/businesses/${id}/suspend`),
   togglePremium: (id: string) => api.patch(`/admin/businesses/${id}/premium`),
+  // Config de plataforma (PlatformConfig)
+  getConfig: () => api.get('/admin/config'),
+  updateConfig: (key: string, value: number) => api.put('/admin/config', { key, value }),
+  // Políticas de cancelación
+  getCancellationPolicies: () => api.get('/admin/cancellation-policies'),
+  createCancellationPolicy: (data: any) => api.post('/admin/cancellation-policies', data),
+  updateCancellationPolicy: (id: string, data: any) =>
+    api.put(`/admin/cancellation-policies/${id}`, data),
+  deleteCancellationPolicy: (id: string) => api.delete(`/admin/cancellation-policies/${id}`),
 }
 
 // Support (Módulo 7)
@@ -205,6 +214,7 @@ export const empresaApi = {
   getReviews: (params?: any) => api.get('/empresa/reviews', { params }),
   getStats: () => api.get('/empresa/analytics'),
   getDashboard: () => api.get('/empresa/dashboard'),
+  getSettlements: () => api.get('/empresa/settlements'),
 }
 
 // Products / Experiences
@@ -226,6 +236,7 @@ export const productsApi = {
     api.post(`/products/${productId}/slots`, data),
   deleteSlot: (productId: string, slotId: string) =>
     api.delete(`/products/${productId}/slots/${slotId}`),
+  getCancellationPolicies: () => api.get('/products/cancellation-policies'),
 }
 
 // Reservations (socio / empresa)

@@ -10,12 +10,34 @@ import {
   useEmpresaProductSlots,
   useCreateEmpresaProductSlot,
   useDeleteEmpresaProductSlot,
+  useProductCancellationPolicies,
 } from '../../hooks/useEmpresa'
 import Modal from '../../components/ui/Modal'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import Input from '../../components/ui/Input'
 import Textarea from '../../components/ui/Textarea'
 import { toast } from 'sonner'
+
+// Mismas 8 subcategorías que acepta el backend (ver TOUR_SUBCATEGORIES en
+// api/src/modules/tours/tours.service.ts) — el frontend "Cosas que hacer"
+// agrupa por esto (ej. "Excursiones de un día" usa duracionDias, no esto).
+const TOUR_SUBCATEGORIES = [
+  { value: '', label: 'Sin subcategoría' },
+  { value: 'naturaleza_vida_salvaje', label: 'Naturaleza y vida salvaje' },
+  { value: 'cultural_rural', label: 'Cultural / rural' },
+  { value: 'multi_dia', label: 'Varios días' },
+  { value: 'visita_privada', label: 'Visita privada' },
+  { value: 'privada_lujo', label: 'Privada de lujo' },
+  { value: 'recorrido_historico', label: 'Recorrido histórico' },
+  { value: 'caminata_turistica', label: 'Caminata turística' },
+  { value: 'caminata_sin_guia', label: 'Caminata sin guía' },
+]
+
+interface TramoForm {
+  min: string
+  max: string
+  precio: string
+}
 
 interface ExperienceForm {
   name: string
@@ -27,6 +49,10 @@ interface ExperienceForm {
   currency: string
   modalidadReserva: string
   duration: string
+  duracionDias: string
+  subcategoriaTour: string
+  tramosPrecio: TramoForm[]
+  policyId: string
   minAge: string
   maxAge: string
   maxGroup: string
@@ -47,6 +73,10 @@ const defaultForm: ExperienceForm = {
   currency: 'BOB',
   modalidadReserva: 'solicitud',
   duration: '',
+  duracionDias: '',
+  subcategoriaTour: '',
+  tramosPrecio: [],
+  policyId: '',
   minAge: '',
   maxAge: '',
   maxGroup: '',
@@ -66,6 +96,7 @@ export default function EmpresaExperiences() {
 
   const { data: place } = useEmpresaPlace()
   const { data: products, isLoading } = useEmpresaProducts()
+  const { data: cancellationPolicies } = useProductCancellationPolicies()
   const createProduct = useCreateEmpresaProduct()
   const updateProduct = useUpdateEmpresaProduct()
   const deleteProduct = useDeleteEmpresaProduct()
@@ -89,6 +120,19 @@ export default function EmpresaExperiences() {
     } catch {
       policies = ''
     }
+    let tramosPrecio: TramoForm[] = []
+    try {
+      const parsed = typeof exp.tramosPrecioJson === 'string' ? JSON.parse(exp.tramosPrecioJson || '[]') : []
+      if (Array.isArray(parsed)) {
+        tramosPrecio = parsed.map((t: any) => ({
+          min: t.min != null ? String(t.min) : '',
+          max: t.max != null ? String(t.max) : '',
+          precio: t.precio != null ? String(t.precio) : '',
+        }))
+      }
+    } catch {
+      tramosPrecio = []
+    }
     setEditingId(exp.id)
     setForm({
       name: exp.name || '',
@@ -100,6 +144,10 @@ export default function EmpresaExperiences() {
       currency: exp.currency || 'BOB',
       modalidadReserva: exp.modalidadReserva || 'solicitud',
       duration: exp.duration || '',
+      duracionDias: exp.duracionDias != null ? String(exp.duracionDias) : '',
+      subcategoriaTour: exp.subcategoriaTour || '',
+      tramosPrecio,
+      policyId: exp.policyId || '',
       minAge: exp.minAge != null ? String(exp.minAge) : '',
       maxAge: exp.maxAge != null ? String(exp.maxAge) : '',
       maxGroup: exp.maxGroup != null ? String(exp.maxGroup) : '',
@@ -110,6 +158,20 @@ export default function EmpresaExperiences() {
       isActive: exp.isActive !== false,
     })
     setIsModalOpen(true)
+  }
+
+  const addTramo = () => {
+    setForm({ ...form, tramosPrecio: [...form.tramosPrecio, { min: '', max: '', precio: '' }] })
+  }
+
+  const updateTramo = (index: number, field: keyof TramoForm, value: string) => {
+    const next = [...form.tramosPrecio]
+    next[index] = { ...next[index], [field]: value }
+    setForm({ ...form, tramosPrecio: next })
+  }
+
+  const removeTramo = (index: number) => {
+    setForm({ ...form, tramosPrecio: form.tramosPrecio.filter((_, i) => i !== index) })
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -128,6 +190,18 @@ export default function EmpresaExperiences() {
       currency: form.currency,
       modalidadReserva: form.modalidadReserva,
       duration: form.duration || undefined,
+      duracionDias: form.duracionDias ? parseInt(form.duracionDias, 10) : undefined,
+      subcategoriaTour: form.subcategoriaTour || undefined,
+      tramosPrecio: form.tramosPrecio.length
+        ? form.tramosPrecio
+            .filter((t) => t.min !== '' && t.max !== '' && t.precio !== '')
+            .map((t) => ({
+              min: parseInt(t.min, 10),
+              max: parseInt(t.max, 10),
+              precio: parseFloat(t.precio),
+            }))
+        : undefined,
+      policyId: form.policyId || undefined,
       minAge: form.minAge ? parseInt(form.minAge, 10) : undefined,
       maxAge: form.maxAge ? parseInt(form.maxAge, 10) : undefined,
       maxGroup: form.maxGroup ? parseInt(form.maxGroup, 10) : undefined,
@@ -373,6 +447,106 @@ export default function EmpresaExperiences() {
                 <option value="ninguna">Sin reserva</option>
               </select>
             </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-1.5">
+                Duración en días
+              </label>
+              <Input
+                type="number"
+                min="1"
+                value={form.duracionDias}
+                onChange={(e) => setForm({ ...form, duracionDias: e.target.value })}
+                placeholder="Ej. 3"
+              />
+              <p className="text-[11px] text-slate-400 mt-1">
+                Determina si cae en "Excursiones de un día" (1) o en tours de varios días.
+              </p>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-1.5">
+                Subcategoría de tour
+              </label>
+              <select
+                value={form.subcategoriaTour}
+                onChange={(e) => setForm({ ...form, subcategoriaTour: e.target.value })}
+                className={inputClass}
+              >
+                {TOUR_SUBCATEGORIES.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
+                Tramos de precio por grupo (opcional)
+              </label>
+              <button
+                type="button"
+                onClick={addTramo}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700"
+              >
+                <Plus className="h-3.5 w-3.5" /> Agregar tramo
+              </button>
+            </div>
+            {form.tramosPrecio.length === 0 && (
+              <p className="text-[11px] text-slate-400">
+                Sin tramos: se usa el precio por adulto de arriba para todos los tamaños de grupo.
+              </p>
+            )}
+            <div className="space-y-2">
+              {form.tramosPrecio.map((tramo, index) => (
+                <div key={index} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 items-end">
+                  <Input
+                    type="number"
+                    min="1"
+                    placeholder="Min. personas"
+                    value={tramo.min}
+                    onChange={(e) => updateTramo(index, 'min', e.target.value)}
+                  />
+                  <Input
+                    type="number"
+                    min="1"
+                    placeholder="Max. personas"
+                    value={tramo.max}
+                    onChange={(e) => updateTramo(index, 'max', e.target.value)}
+                  />
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="Precio (Bs)"
+                    value={tramo.precio}
+                    onChange={(e) => updateTramo(index, 'precio', e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeTramo(index)}
+                    className="h-10 w-10 inline-flex items-center justify-center rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-1.5">
+              Política de cancelación
+            </label>
+            <select
+              value={form.policyId}
+              onChange={(e) => setForm({ ...form, policyId: e.target.value })}
+              className={inputClass}
+            >
+              <option value="">Sin política específica</option>
+              {(cancellationPolicies || []).map((policy: any) => (
+                <option key={policy.id} value={policy.id}>{policy.name}</option>
+              ))}
+            </select>
           </div>
           <div className="grid grid-cols-3 gap-4">
             <div>
