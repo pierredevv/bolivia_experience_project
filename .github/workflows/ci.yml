@@ -4,7 +4,6 @@ on:
   push:
     branches: [develop, main]
   pull_request:
-    branches: [develop, main]
 
 jobs:
   lint-and-typecheck:
@@ -155,10 +154,33 @@ jobs:
         run: npm test
         working-directory: web
 
+  test-app:
+    name: Flutter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+        working-directory: app
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+        working-directory: app
+
+      - name: Run tests
+        run: flutter test
+        working-directory: app
+
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [test-api, test-postgres, test-web]
+    needs: [test-api, test-postgres, test-web, test-app]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
