@@ -240,7 +240,7 @@ class PlacesService {
   Future<bool> checkFavorite(String placeId) async {
     try {
       final response = await _dio.get(ApiConstants.checkFavorite(placeId));
-      final data = response.data;
+      final data = response.data['data'] ?? response.data;
       return data['isFavorite'] ?? false;
     } catch (e) {
       return false;

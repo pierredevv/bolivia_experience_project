@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../../prisma/prisma.service";
 
 export interface NearbyPlace {
@@ -153,56 +154,50 @@ export class GeoRepository {
     categoryId?: string,
   ): Promise<NearbyPlace[]> {
     const categoryFilter = categoryId
-      ? `AND p.category_id = '${categoryId}'`
-      : "";
+      ? Prisma.sql`AND p.category_id = ${categoryId}`
+      : Prisma.empty;
 
-    const query = `
-      SELECT 
+    return this.prisma.$queryRaw<NearbyPlace[]>`
+      SELECT * FROM (
+        SELECT
         p.id,
         p.name,
         p.description,
         p.address,
         p.phone,
-        p.rating_avg,
+        p.latitude::float8 AS latitude,
+        p.longitude::float8 AS longitude,
+        p.rating_avg::float8 AS rating_avg,
         p.rating_count,
-        c.name as category_name,
-        c.icon as category_icon,
-        c.slug as category_slug,
+        c.name AS category_name,
+        c.icon AS category_icon,
+        c.slug AS category_slug,
         (
-          SELECT url FROM place_photos 
-          WHERE place_id = p.id 
-          ORDER BY display_order 
+          SELECT url FROM place_photos
+          WHERE place_id = p.id
+          ORDER BY display_order
           LIMIT 1
-        ) as primary_photo,
+        ) AS primary_photo,
         EXISTS(
           SELECT 1 FROM products pr
           WHERE pr.place_id = p.id
           AND pr.is_active = true
           AND pr.modalidad_reserva != 'ninguna'
-        ) as can_reserve,
-        (
-          6371000 * acos(
-            cos(radians(${latitude})) * cos(radians(p.latitude::float)) *
-            cos(radians(p.longitude::float) - radians(${longitude})) +
-            sin(radians(${latitude})) * sin(radians(p.latitude::float))
-          )
-        ) as distance_meters
-      FROM places p
-      JOIN categories c ON p.category_id = c.id
-      WHERE p.is_active = true
-      ${categoryFilter}
-      HAVING (
-        6371000 * acos(
-          cos(radians(${latitude})) * cos(radians(p.latitude::float)) *
-          cos(radians(p.longitude::float) - radians(${longitude})) +
-          sin(radians(${latitude})) * sin(radians(p.latitude::float))
-        )
-      ) <= ${radiusMeters}
+        ) AS can_reserve,
+        6371000 * acos(LEAST(1.0, GREATEST(-1.0,
+          cos(radians(${latitude}::float8)) * cos(radians(p.latitude::float8)) *
+          cos(radians(p.longitude::float8) - radians(${longitude}::float8)) +
+          sin(radians(${latitude}::float8)) * sin(radians(p.latitude::float8))
+        ))) AS distance_meters
+        FROM places p
+        JOIN categories c ON p.category_id = c.id
+        WHERE p.is_active = true
+        ${categoryFilter}
+      ) nearby
+      WHERE distance_meters <= ${radiusMeters}::float8
       ORDER BY distance_meters ASC
-      LIMIT ${limit}
+      LIMIT ${limit}::int
     `;
-
-    return this.prisma.$queryRawUnsafe<NearbyPlace[]>(query);
   }
 
   async findClusters(
@@ -287,22 +282,24 @@ export class GeoRepository {
     const latStep = (northEastLat - southWestLat) / 5;
     const lngStep = (northEastLng - southWestLng) / 5;
 
-    const query = `
-      SELECT 
-        FLOOR((latitude::float - ${southWestLat}) / ${latStep}) * 5 +
-        FLOOR((longitude::float - ${southWestLng}) / ${lngStep}) as cluster_id,
-        COUNT(*) as cluster_count,
-        AVG(latitude::float)::DECIMAL(10,8) as avg_lat,
-        AVG(longitude::float)::DECIMAL(11,8) as avg_lng
+    // COUNT/FLOOR se castean a int: BIGINT llega como BigInt y no es
+    // serializable a JSON.
+    return this.prisma.$queryRaw<ClusterResult[]>`
+      SELECT
+        (
+          FLOOR((latitude::float8 - ${southWestLat}::float8) / ${latStep}::float8) * 5 +
+          FLOOR((longitude::float8 - ${southWestLng}::float8) / ${lngStep}::float8)
+        )::int AS cluster_id,
+        COUNT(*)::int AS cluster_count,
+        AVG(latitude::float8) AS avg_lat,
+        AVG(longitude::float8) AS avg_lng
       FROM places
       WHERE is_active = true
-      AND latitude::float BETWEEN ${southWestLat} AND ${northEastLat}
-      AND longitude::float BETWEEN ${southWestLng} AND ${northEastLng}
+      AND latitude::float8 BETWEEN ${southWestLat}::float8 AND ${northEastLat}::float8
+      AND longitude::float8 BETWEEN ${southWestLng}::float8 AND ${northEastLng}::float8
       GROUP BY cluster_id
       ORDER BY cluster_count DESC
     `;
-
-    return this.prisma.$queryRawUnsafe<ClusterResult[]>(query);
   }
 
   async findByBounds(
@@ -391,44 +388,44 @@ export class GeoRepository {
     categoryId?: string,
   ): Promise<NearbyPlace[]> {
     const categoryFilter = categoryId
-      ? `AND p.category_id = '${categoryId}'`
-      : "";
+      ? Prisma.sql`AND p.category_id = ${categoryId}`
+      : Prisma.empty;
 
-    const query = `
-      SELECT 
+    return this.prisma.$queryRaw<NearbyPlace[]>`
+      SELECT
         p.id,
         p.name,
         p.description,
         p.address,
         p.phone,
-        p.rating_avg,
+        p.latitude::float8 AS latitude,
+        p.longitude::float8 AS longitude,
+        p.rating_avg::float8 AS rating_avg,
         p.rating_count,
-        c.name as category_name,
-        c.icon as category_icon,
-        c.slug as category_slug,
+        c.name AS category_name,
+        c.icon AS category_icon,
+        c.slug AS category_slug,
         (
-          SELECT url FROM place_photos 
-          WHERE place_id = p.id 
-          ORDER BY display_order 
+          SELECT url FROM place_photos
+          WHERE place_id = p.id
+          ORDER BY display_order
           LIMIT 1
-        ) as primary_photo,
+        ) AS primary_photo,
         EXISTS(
           SELECT 1 FROM products pr
           WHERE pr.place_id = p.id
           AND pr.is_active = true
           AND pr.modalidad_reserva != 'ninguna'
-        ) as can_reserve,
-        0 as distance_meters
+        ) AS can_reserve,
+        0::float8 AS distance_meters
       FROM places p
       JOIN categories c ON p.category_id = c.id
       WHERE p.is_active = true
-      AND p.latitude::float BETWEEN ${southWestLat} AND ${northEastLat}
-      AND p.longitude::float BETWEEN ${southWestLng} AND ${northEastLng}
+      AND p.latitude::float8 BETWEEN ${southWestLat}::float8 AND ${northEastLat}::float8
+      AND p.longitude::float8 BETWEEN ${southWestLng}::float8 AND ${northEastLng}::float8
       ${categoryFilter}
       ORDER BY p.rating_avg DESC, p.rating_count DESC
       LIMIT 100
     `;
-
-    return this.prisma.$queryRawUnsafe<NearbyPlace[]>(query);
   }
 }

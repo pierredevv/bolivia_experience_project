@@ -13,6 +13,7 @@ class MapPlace {
   final String? primaryPhoto;
   final int? priceLevel;
   final bool canReserve;
+  final double? distanceMeters;
 
   MapPlace({
     required this.id,
@@ -26,7 +27,10 @@ class MapPlace {
     this.primaryPhoto,
     this.priceLevel,
     this.canReserve = false,
+    this.distanceMeters,
   });
+
+  String? get categoryName => category?['name']?.toString();
 
   static double _parseDouble(dynamic value) {
     if (value == null) return 0;
@@ -82,6 +86,9 @@ class MapPlace {
       canReserve: json['canReserve'] == true ||
           json['can_reserve'] == true ||
           reservableFromCount,
+      distanceMeters: json['distance_meters'] == null
+          ? null
+          : _parseDouble(json['distance_meters']),
     );
   }
 

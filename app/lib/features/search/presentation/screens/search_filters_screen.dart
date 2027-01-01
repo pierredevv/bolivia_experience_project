@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dio/dio.dart';
 import '../../../../config/colors.dart';
 import '../../../../config/api_constants.dart';
 import '../../../../core/network/dio_provider.dart';
@@ -376,7 +375,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen>
             : null,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -471,7 +470,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen>
                   }
                 });
               },
-              activeColor: AppColors.primary600,
+              activeThumbColor: AppColors.primary600,
             ),
             const SizedBox(width: 8),
             Text(
@@ -547,7 +546,6 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen>
 
     return Column(
       children: distances.map((d) {
-        final isSelected = _maxDistance == d['value'];
         return RadioListTile<double?>(
           title: Text(d['label'] as String),
           value: d['value'] as double?,
@@ -641,7 +639,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen>
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 8,
             offset: const Offset(0, -2),
           ),

@@ -43,8 +43,8 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
 
       final dio = ref.read(dioProvider);
       final response = await dio.get(ApiConstants.mapNearby, queryParameters: {
-        'latitude': position.latitude,
-        'longitude': position.longitude,
+        'lat': position.latitude,
+        'lng': position.longitude,
         'radius': 5000,
       });
 

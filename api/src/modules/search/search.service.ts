@@ -45,12 +45,15 @@ export class SearchService {
       isActive: true,
     };
 
-    // Text search
+    // Text search. SQLite no admite `mode` (su LIKE ya ignora mayúsculas).
     if (dto.q) {
+      const contains = (process.env.DATABASE_URL ?? '').startsWith('file:')
+        ? { contains: dto.q }
+        : { contains: dto.q, mode: 'insensitive' };
       where.OR = [
-        { name: { contains: dto.q, mode: 'insensitive' } },
-        { description: { contains: dto.q, mode: 'insensitive' } },
-        { address: { contains: dto.q, mode: 'insensitive' } },
+        { name: contains },
+        { description: contains },
+        { address: contains },
       ];
     }
 
@@ -75,55 +78,64 @@ export class SearchService {
       where.isFeatured = dto.featured;
     }
 
-    // Build orderBy
-    let orderBy: any = { ratingAvg: 'desc' };
-    if (dto.sortBy) {
-      const order = dto.sortOrder === 'asc' ? 'asc' : 'desc';
-      orderBy = { [dto.sortBy]: order };
-    }
+    const page = dto.page ?? 1;
+    const limit = dto.limit ?? 20;
+    const order = dto.sortOrder === 'asc' ? 'asc' : 'desc';
+    const sortField =
+      !dto.sortBy || ['rating', 'distance'].includes(dto.sortBy) ? 'ratingAvg' : dto.sortBy;
+    const include = {
+      category: { select: { id: true, name: true, icon: true } },
+      photos: { take: 1, orderBy: { displayOrder: 'asc' as const } },
+    };
 
-    const skip = ((dto.page ?? 1) - 1) * (dto.limit ?? 20);
+    // Con ubicación, el radio y el orden por distancia se calculan antes de
+    // paginar; si no, cada página filtraría solo sus propios resultados.
+    if (dto.lat !== undefined && dto.lng !== undefined) {
+      const { lat, lng, radius } = dto;
+      const places = await this.prisma.place.findMany({
+        where,
+        include,
+        orderBy: { [sortField]: order },
+      });
+      const matches = places
+        .map((place) => ({
+          ...place,
+          distance: this.calculateDistance(
+            lat,
+            lng,
+            Number(place.latitude),
+            Number(place.longitude),
+          ),
+        }))
+        .filter((p) => radius === undefined || p.distance <= radius);
+
+      if (dto.sortBy === 'distance') {
+        // Por defecto, lo más cercano primero.
+        const sign = dto.sortOrder === 'desc' ? -1 : 1;
+        matches.sort((a, b) => sign * (a.distance - b.distance));
+      }
+
+      const start = (page - 1) * limit;
+      return new PaginatedResponse(
+        matches.slice(start, start + limit),
+        matches.length,
+        page,
+        limit,
+      );
+    }
 
     const [places, total] = await Promise.all([
       this.prisma.place.findMany({
         where,
-        include: {
-          category: { select: { id: true, name: true, icon: true } },
-          photos: { take: 1, orderBy: { displayOrder: 'asc' } },
-        },
-        orderBy,
-        skip,
-        take: dto.limit,
+        include,
+        orderBy: { [sortField]: order },
+        skip: (page - 1) * limit,
+        take: limit,
       }),
       this.prisma.place.count({ where }),
     ]);
 
-    // If location-based search, calculate distances
-    if (dto.lat && dto.lng && dto.radius) {
-      const placesWithDistance = places.map((place) => {
-        const distance = this.calculateDistance(
-          dto.lat!,
-          dto.lng!,
-          Number(place.latitude),
-          Number(place.longitude),
-        );
-        return { ...place, distance };
-      });
-
-      // Filter by radius
-      const filtered = placesWithDistance.filter((p) => p.distance <= dto.radius!);
-
-      // Sort by distance if requested
-      if (dto.sortBy === 'distance') {
-        filtered.sort((a, b) =>
-          dto.sortOrder === 'asc' ? a.distance - b.distance : b.distance - a.distance,
-        );
-      }
-
-      return new PaginatedResponse(filtered, filtered.length, dto.page ?? 1, dto.limit ?? 20);
-    }
-
-    return new PaginatedResponse(places, total, dto.page ?? 1, dto.limit ?? 20);
+    return new PaginatedResponse(places, total, page, limit);
   }
 
   private calculateDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {

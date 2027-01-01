@@ -75,10 +75,10 @@ describe('Reviews (e2e)', () => {
     });
   });
 
-  describe('PATCH /api/v1/reviews/:id/approve (auth required)', () => {
+  describe('PATCH /api/v1/reviews/:id/status (auth required)', () => {
     it('should reject unauthenticated requests', async () => {
       await request(app.getHttpServer())
-        .patch('/api/v1/reviews/review-1/approve')
+        .patch('/api/v1/reviews/review-1/status')
         .expect(401);
     });
 
@@ -93,7 +93,7 @@ describe('Reviews (e2e)', () => {
       const token = registerRes.body.data.accessToken;
 
       await request(app.getHttpServer())
-        .patch('/api/v1/reviews/review-1/approve')
+        .patch('/api/v1/reviews/review-1/status')
         .set('Authorization', `Bearer ${token}`)
         .expect(403);
     });

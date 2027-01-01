@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { GeoRepository } from './geo.repository';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../prisma/prisma.service';
 
 describe('GeoRepository', () => {
@@ -15,6 +16,10 @@ describe('GeoRepository', () => {
       providers: [
         GeoRepository,
         { provide: PrismaService, useValue: prisma },
+        {
+          provide: ConfigService,
+          useValue: { get: () => 'postgresql://test' },
+        },
       ],
     }).compile();
 
@@ -48,8 +53,10 @@ describe('GeoRepository', () => {
       const maliciousCategoryId = "'; DROP TABLE places; --";
       await repository.findNearby(-17.7833, -63.1833, 5000, 20, maliciousCategoryId);
 
-      expect(prisma.$queryRaw).toHaveBeenCalled();
-      // The query should use parameterized templates, not string interpolation
+      // El valor viaja como parámetro, nunca dentro del texto SQL.
+      const [strings, ...values] = prisma.$queryRaw.mock.calls[0];
+      expect(strings.join('')).not.toContain('DROP TABLE');
+      expect(values.some((v: any) => v?.values?.includes(maliciousCategoryId))).toBe(true);
     });
   });
 
