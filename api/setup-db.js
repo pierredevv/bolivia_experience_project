@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
+const { syncSchemas } = require('./prisma/sync-schemas');
 
 const mode = process.argv[2];
 const shouldSeed = process.argv.includes('--seed');
@@ -36,11 +37,9 @@ const sqliteSchemaPath = path.join(prismaDir, 'schema.sqlite.prisma');
 const postgresSchemaPath = path.join(prismaDir, 'schema.postgres.prisma');
 const envPath = path.join(__dirname, '.env');
 
-// Backup original schema if it's the postgres one and we haven't backed it up yet
-if (fs.existsSync(schemaPath) && !fs.existsSync(postgresSchemaPath)) {
-  fs.copyFileSync(schemaPath, postgresSchemaPath);
-  console.log('✓ Backed up PostgreSQL schema');
-}
+// schema.prisma es la fuente: derivar las variantes antes de cambiar de motor,
+// así no se pierden cambios hechos en él.
+syncSchemas();
 
 if (mode === 'sqlite') {
   console.log('\n🐘 → 🪶 Switching to SQLite...\n');
@@ -71,13 +70,8 @@ if (mode === 'sqlite') {
 } else {
   console.log('\n🪶 → 🐘 Switching to PostgreSQL...\n');
   
-  // Copy PostgreSQL schema
-  if (fs.existsSync(postgresSchemaPath)) {
-    fs.copyFileSync(postgresSchemaPath, schemaPath);
-    console.log('✓ Restored PostgreSQL schema');
-  } else {
-    console.log('⚠ No PostgreSQL schema backup found. Using original schema.prisma');
-  }
+  fs.copyFileSync(postgresSchemaPath, schemaPath);
+  console.log('✓ Copied PostgreSQL schema');
   
   // Update .env
   if (fs.existsSync(envPath)) {
@@ -111,7 +105,7 @@ try {
   if (mode === 'sqlite') {
     execSync('npx prisma db push --force-reset', { cwd: __dirname, stdio: 'inherit' });
   } else {
-    execSync('npx prisma migrate dev --name init', { cwd: __dirname, stdio: 'inherit' });
+    execSync('npx prisma migrate deploy', { cwd: __dirname, stdio: 'inherit' });
   }
   console.log('✓ Migrations applied');
 } catch (e) {
@@ -128,6 +122,7 @@ if (shouldSeed) {
   } catch (e) {
     console.error('✗ Failed to seed database');
     console.error('  You can seed manually with: npx ts-node prisma/seed.ts');
+    process.exit(1);
   }
 }
 

@@ -1,0 +1,2 @@
+# Las migraciones son solo de PostgreSQL; SQLite (desarrollo) usa db push.
+provider = "postgresql"

@@ -25,7 +25,9 @@ describe('Performance Baseline (e2e)', () => {
         transformOptions: { enableImplicitConversion: true },
       }),
     );
-    await app.init();
+    // Con el servidor ya escuchando, supertest no abre y cierra uno por petición
+    // (al cerrarlo cortaba las demás peticiones simultáneas: ECONNRESET).
+    await app.listen(0);
   }, 30000);
 
   afterAll(async () => {
