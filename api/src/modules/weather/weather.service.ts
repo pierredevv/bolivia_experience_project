@@ -66,7 +66,7 @@ export class WeatherService {
         }),
       );
 
-      return {
+      const result = {
         temperature: Math.round(data.main.temp),
         feelsLike: Math.round(data.main.feels_like),
         humidity: data.main.humidity,
@@ -75,6 +75,8 @@ export class WeatherService {
         windSpeed: data.wind.speed,
         city: data.name,
       };
+
+      return result;
     } catch (error) {
       throw new HttpException("Error fetching weather data", 502);
     }
@@ -107,7 +109,9 @@ export class WeatherService {
           humidity: item.main.humidity,
         }));
 
-      return { city: data.city.name, forecast: daily };
+      const result = { city: data.city.name, forecast: daily };
+
+      return result;
     } catch (error) {
       throw new HttpException("Error fetching forecast data", 502);
     }

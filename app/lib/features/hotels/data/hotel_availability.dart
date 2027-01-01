@@ -4,8 +4,6 @@ import 'hotel.dart';
 ///
 /// Determinista y pura (testeable): mismo hotel + misma noche => mismo
 /// resultado. ~30% de las noches se muestran "sin cupo".
-///
-/// TODO: reemplazar por disponibilidad real del backend (calendario por
 /// producto/hotel) cuando exista.
 class HotelAvailability {
   HotelAvailability._();

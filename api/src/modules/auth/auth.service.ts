@@ -124,7 +124,7 @@ export class AuthService {
     });
 
     if (!user || !user.isActive) {
-      throw new UnauthorizedException("User not found");
+      throw new UnauthorizedException('User not found or inactive');
     }
 
     // Revoke the old refresh token
@@ -279,9 +279,8 @@ export class AuthService {
   }
 
   private async generateTokens(userId: string, role: string) {
-    const payload = { sub: userId, role };
-
-    const accessToken = await this.jwtService.signAsync(payload);
+    const accessPayload = { sub: userId, role, type: 'access' };
+    const accessToken = await this.jwtService.signAsync(accessPayload);
 
     const refreshTokenPayload = {
       sub: userId,
