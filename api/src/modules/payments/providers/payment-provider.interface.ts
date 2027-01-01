@@ -46,6 +46,11 @@ export interface PaymentProvider {
   capture?(
     providerTransactionId: string,
   ): Promise<CaptureResult>;
-  refund(providerTransactionId: string, amountCents?: number): Promise<void>;
+  /** `idempotencyKey` evita reembolsar dos veces si se reintenta. */
+  refund(
+    providerTransactionId: string,
+    amountCents?: number,
+    idempotencyKey?: string,
+  ): Promise<void>;
   verifyWebhookSignature(ctx: PaymentWebhookContext): Promise<boolean>;
 }

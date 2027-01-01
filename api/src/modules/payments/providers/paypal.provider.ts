@@ -90,6 +90,7 @@ export class PayPalProvider implements PaymentProvider {
     path: string,
     method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
     body?: unknown,
+    requestId?: string,
   ): Promise<any> {
     const token = await this.getAccessToken();
     const res = await fetch(`${this.baseUrl}${path}`, {
@@ -97,6 +98,7 @@ export class PayPalProvider implements PaymentProvider {
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
+        ...(requestId ? { "PayPal-Request-Id": requestId } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -188,7 +190,11 @@ export class PayPalProvider implements PaymentProvider {
     };
   }
 
-  async refund(providerTransactionId: string, amountCents?: number): Promise<void> {
+  async refund(
+    providerTransactionId: string,
+    amountCents?: number,
+    idempotencyKey?: string,
+  ): Promise<void> {
     // Primero capturar el captureId (si es una order id) para poder reembolsarla.
     const captureId = await this.resolveCaptureId(providerTransactionId);
     const body: any = {
@@ -200,6 +206,7 @@ export class PayPalProvider implements PaymentProvider {
       `/v2/payments/captures/${encodeURIComponent(captureId)}/refund`,
       "POST",
       Object.keys(body).length ? body : undefined,
+      idempotencyKey,
     );
   }
 

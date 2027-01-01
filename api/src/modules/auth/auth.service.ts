@@ -111,7 +111,13 @@ export class AuthService {
       where: { token: refreshToken },
     });
 
-    if (!storedToken || storedToken.revoked) {
+    // El token debe ser del usuario que dice refrescar; sin este chequeo, un
+    // token propio servía para obtener la sesión de cualquier otra cuenta.
+    if (
+      !storedToken ||
+      storedToken.revoked ||
+      storedToken.userId !== userId
+    ) {
       throw new UnauthorizedException("Invalid refresh token");
     }
 

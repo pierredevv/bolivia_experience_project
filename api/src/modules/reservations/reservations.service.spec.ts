@@ -34,6 +34,7 @@ describe("ReservationsService", () => {
   const mockPaymentRegistry = {
     getProviderIfAvailable: jest.fn().mockResolvedValue(null),
     getProvider: jest.fn(),
+    getConfiguredProvider: jest.fn(),
   };
 
   const mockTx = {
@@ -380,6 +381,7 @@ describe("ReservationsService", () => {
             subtotal: 200,
             commissionRate: 0.1,
             commissionAmount: 20,
+            idempotencyKey: expect.any(String),
           }),
         }),
       );
@@ -436,7 +438,7 @@ describe("ReservationsService", () => {
         time: "19:00",
         product: { policy: null },
       });
-      mockTx.payment.findFirst.mockResolvedValue(null);
+      mockPrisma.payment.findFirst.mockResolvedValue(null);
       mockTx.reservation.update.mockResolvedValue({
         id: "res-1",
         status: "cancelled",
@@ -468,11 +470,16 @@ describe("ReservationsService", () => {
           },
         },
       });
-      mockTx.payment.findFirst.mockResolvedValue({
+      mockPrisma.payment.findFirst.mockResolvedValue({
         id: "PAY-1",
         status: "held",
+        provider: "stripe",
+        providerTransactionId: "pi_1",
+        amount: 28.74,
         subtotal: 200,
       });
+      const refund = jest.fn();
+      mockPaymentRegistry.getConfiguredProvider.mockResolvedValue({ refund });
       mockTx.reservation.update.mockResolvedValue({
         id: "res-1",
         status: "cancelled",
@@ -483,20 +490,21 @@ describe("ReservationsService", () => {
       jest.setSystemTime(new Date("2026-08-01T10:00:00"));
       let result = await service.cancel("user-1", "res-1");
       expect(result.refundRate).toBe(1);
-      expect(result.refundAmount).toBe(200);
+      expect(result.refundAmount).toBe(28.74);
+      expect(refund).toHaveBeenLastCalledWith("pi_1", 2874, "refund:PAY-1");
 
       // entre 24h y 72h -> 50%
       jest.setSystemTime(new Date("2026-08-14T10:00:00"));
       result = await service.cancel("user-1", "res-1");
       expect(result.refundRate).toBe(0.5);
-      expect(result.refundAmount).toBe(100);
+      expect(result.refundAmount).toBe(14.37);
       jest.useRealTimers();
 
       expect(mockTx.payment.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             status: "refunded",
-            refundAmount: 200,
+            refundAmount: 28.74,
           }),
         }),
       );

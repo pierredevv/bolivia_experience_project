@@ -94,7 +94,11 @@ export class PaymentsService {
       if (reservation.userId !== userId) {
         throw new ForbiddenException("La reserva no pertenece al usuario");
       }
-      if (reservation.status !== "pending") {
+      // Instantánea: se paga mientras está pendiente. Solicitud: solo después
+      // de que el socio la confirma (ahí se fija el monto).
+      const payableStatus =
+        reservation.modalidad === "solicitud" ? "confirmed" : "pending";
+      if (reservation.status !== payableStatus) {
         throw new BadRequestException(
           "La reserva no está pendiente de pago",
         );
@@ -110,7 +114,11 @@ export class PaymentsService {
           status: { in: ["pending", "held", "processing"] },
         },
       });
-      if (existing && existing.provider === providerName) {
+      // Nunca reemplazar un pago ya cobrado al cambiar de método.
+      if (
+        existing &&
+        (existing.status === "held" || existing.provider === providerName)
+      ) {
         return this.serializePayment(existing);
       }
 
