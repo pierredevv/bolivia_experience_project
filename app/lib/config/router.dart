@@ -16,6 +16,7 @@ import '../features/favorites/presentation/screens/favorites_screen.dart';
 import '../features/profile/presentation/screens/profile_screen.dart';
 import '../features/places/presentation/screens/place_detail_screen.dart';
 import '../features/places/presentation/screens/places_list_screen.dart';
+import '../features/places/presentation/screens/nearby_screen.dart';
 import '../features/events/presentation/screens/create_event_screen.dart';
 import '../features/events/presentation/screens/event_detail_screen.dart';
 import '../features/reviews/presentation/screens/create_review_screen.dart';
@@ -160,6 +161,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           categorySlug: state.pathParameters['slug']!,
           categoryName: state.uri.queryParameters['name'] ?? state.extra as String? ?? '',
         ),
+      ),
+      GoRoute(
+        path: '/nearby',
+        builder: (context, state) => const NearbyScreen(),
       ),
       GoRoute(
         path: '/places/:id',

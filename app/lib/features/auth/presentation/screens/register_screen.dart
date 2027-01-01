@@ -205,8 +205,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                             ),
                             padding: const EdgeInsets.all(10),
                             child: Image.asset(
-                              'assets/images/app_icono.png',
+                              'assets/images/logo_login.png',
                               fit: BoxFit.contain,
+                              // Resguardo si no encuentra el asset
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Icon(
+                                Icons.explore_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 18),
