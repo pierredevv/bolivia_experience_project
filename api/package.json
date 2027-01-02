@@ -23,6 +23,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:seed": "prisma db seed",
+    "seed:efemerides": "ts-node prisma/seed-efemerides.ts",
     "prisma:studio": "prisma studio",
     "prisma:reset": "prisma migrate reset",
     "db:sqlite": "node setup-db.js sqlite --seed",

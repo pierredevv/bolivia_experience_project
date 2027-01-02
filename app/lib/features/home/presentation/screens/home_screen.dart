@@ -7,6 +7,8 @@ import '../providers/home_provider.dart';
 import '../../data/home_experience.dart';
 import '../../../weather/presentation/widgets/weather_widget.dart';
 import '../../../travel_tips/presentation/widgets/travel_tips_home_card.dart';
+import '../../../efemerides/presentation/providers/efemerides_provider.dart';
+import '../../../efemerides/presentation/widgets/efemerides_card.dart';
 import '../../../traveler_photos/presentation/providers/traveler_photos_provider.dart';
 import '../../../traveler_photos/presentation/widgets/traveler_photos_carousel.dart';
 import '../../../recommendations/presentation/providers/recommendations_provider.dart';
@@ -97,7 +99,10 @@ class HomeScreen extends ConsumerWidget {
     // ── Loaded ───────────────────────────────────────────────────────────────
     return RefreshIndicator(
       color: _brandEmerald,
-      onRefresh: () => ref.read(homeProvider.notifier).loadHomeData(),
+      onRefresh: () {
+        ref.invalidate(efemeridesTodayProvider);
+        return ref.read(homeProvider.notifier).loadHomeData();
+      },
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -251,6 +256,9 @@ class HomeScreen extends ConsumerWidget {
                     // ── Weather widget ───────────────────────────────
                     const WeatherWidget(showForecast: true),
                     const SizedBox(height: 20),
+
+                    // ── El día de hoy (M15): sin efemérides no ocupa lugar ──
+                    const EfemeridesCard(),
 
                     // ── Tips de viaje (M14) ──────────────────────────
                     TravelTipsHomeCard(

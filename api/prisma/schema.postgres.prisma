@@ -89,6 +89,27 @@ model TravelTip {
   @@map("travel_tips")
 }
 
+// Efemérides (Módulo 15). Sin departamento = nacional; con departamento y sin
+// ciudad = todo el departamento. Se buscan por mes y día: el año es informativo.
+model Efemeride {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  month       Int
+  day         Int
+  year        Int?
+  title       String
+  description String
+  department  String?
+  city        String?
+  source      String
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([month, day, isActive])
+  @@map("efemerides")
+}
+
 model Place {
   id            String   @id @default(cuid())
   name          String

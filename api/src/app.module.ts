@@ -34,6 +34,7 @@ import { TravelerPhotosModule } from "./modules/traveler-photos/traveler-photos.
 import { GamificationModule } from "./modules/gamification/gamification.module";
 import { SupportModule } from "./modules/support/support.module";
 import { TravelTipsModule } from "./modules/travel-tips/travel-tips.module";
+import { EfemeridesModule } from "./modules/efemerides/efemerides.module";
 import { HealthController } from "./common/controllers/health.controller";
 import configuration from "./config/configuration";
 
@@ -89,6 +90,7 @@ import configuration from "./config/configuration";
     GamificationModule,
     SupportModule,
     TravelTipsModule,
+    EfemeridesModule,
   ],
   controllers: [HealthController],
   providers: [

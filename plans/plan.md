@@ -270,6 +270,8 @@ Hacer los 3 sub-trabajos (íconos, eventos, zonas) en una sola pasada sobre el a
 3. Endpoint público.
 4. Widget en home o notificación diaria mostrando la efeméride del día correspondiente a la ciudad del usuario.
 
+**Completado**: especificación, decisiones y evidencia en `plans/specs/modulo-15-efemerides.md`.
+
 ---
 
 ## Módulo 16 — Realidad aumentada
@@ -318,6 +320,6 @@ Hacer los 3 sub-trabajos (íconos, eventos, zonas) en una sola pasada sobre el a
 | Módulo 12 — IA conversacional (chat) | ✅ | Ver Módulo 12 abajo |
 | Módulo 13 — Armado de viaje mejorado | ✅ Completado | Ver evidencia Módulo 13 arriba (hub) + detalle en `docs/handoffs/HANDOFF_2026-09-25_MODULOS_7_A_14.md` |
 | Módulo 14 — Tips de viaje | ✅ Completado | Ver Módulo 14 abajo |
-| Módulo 15 — Efemérides | ⏳ | — |
+| Módulo 15 — Efemérides | ✅ Completado | `plans/specs/modulo-15-efemerides.md` |
 | Módulo 16 — Realidad aumentada | ⏳ | — |
 | Módulo 17 — Catálogo de lugares | ✅ Ya implementado (solo regresión) | — |
