@@ -13,6 +13,7 @@ class MapPlace {
   final String? primaryPhoto;
   final int? priceLevel;
   final bool canReserve;
+  final double? distanceMeters;
 
   MapPlace({
     required this.id,
@@ -26,7 +27,10 @@ class MapPlace {
     this.primaryPhoto,
     this.priceLevel,
     this.canReserve = false,
+    this.distanceMeters,
   });
+
+  String? get categoryName => category?['name']?.toString();
 
   static double _parseDouble(dynamic value) {
     if (value == null) return 0;
@@ -82,6 +86,9 @@ class MapPlace {
       canReserve: json['canReserve'] == true ||
           json['can_reserve'] == true ||
           reservableFromCount,
+      distanceMeters: json['distance_meters'] == null
+          ? null
+          : _parseDouble(json['distance_meters']),
     );
   }
 
@@ -218,13 +225,14 @@ class MapService {
   Future<List<MapPlace>> getNearbyPlaces({
     required double lat,
     required double lng,
-    double radius = 10,
+    double radiusKm = 10,
     String? categoryId,
   }) async {
     final queryParams = <String, dynamic>{
       'lat': lat,
       'lng': lng,
-      'radius': radius,
+      // La API espera metros (entre 100 y 50000).
+      'radius': (radiusKm * 1000).round().clamp(100, 50000),
     };
     if (categoryId != null) queryParams['categoryId'] = categoryId;
 

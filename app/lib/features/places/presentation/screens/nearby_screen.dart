@@ -43,8 +43,8 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
 
       final dio = ref.read(dioProvider);
       final response = await dio.get(ApiConstants.mapNearby, queryParameters: {
-        'latitude': position.latitude,
-        'longitude': position.longitude,
+        'lat': position.latitude,
+        'lng': position.longitude,
         'radius': 5000,
       });
 
@@ -139,7 +139,7 @@ class _NearbyPlaceCard extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         subtitle: Text(
-          place['distance'] ?? '',
+          _formatDistance(place['distance_meters']),
           style: const TextStyle(color: AppColors.neutral600, fontSize: 12),
         ),
         trailing: const Icon(Icons.chevron_right),
@@ -149,4 +149,11 @@ class _NearbyPlaceCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String _formatDistance(dynamic meters) {
+  if (meters is! num) return '';
+  return meters < 1000
+      ? '${meters.round()} m'
+      : '${(meters / 1000).toStringAsFixed(1)} km';
 }

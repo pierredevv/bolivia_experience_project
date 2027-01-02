@@ -60,12 +60,19 @@ export class StripeProvider implements PaymentProvider {
     };
   }
 
-  async refund(providerTransactionId: string, amountCents?: number) {
+  async refund(
+    providerTransactionId: string,
+    amountCents?: number,
+    idempotencyKey?: string,
+  ) {
     if (!this.client) throw new Error("Stripe no configurado");
-    await this.client.refunds.create({
-      payment_intent: providerTransactionId,
-      ...(amountCents != null ? { amount: amountCents } : {}),
-    });
+    await this.client.refunds.create(
+      {
+        payment_intent: providerTransactionId,
+        ...(amountCents != null ? { amount: amountCents } : {}),
+      },
+      idempotencyKey ? { idempotencyKey } : undefined,
+    );
   }
 
   async verifyWebhookSignature(

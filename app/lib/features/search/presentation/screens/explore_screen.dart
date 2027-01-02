@@ -145,7 +145,42 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 14),
+
+                      // ── Cerca de ti ───────────────────────────────────────
+                      GestureDetector(
+                        onTap: () => context.push('/nearby'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: _brandEmerald.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                                color: _brandEmerald.withValues(alpha: 0.25)),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.near_me_rounded,
+                                  size: 16, color: _brandEmerald),
+                              SizedBox(width: 8),
+                              Text(
+                                'Cerca de ti',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: _brandEmerald,
+                                ),
+                              ),
+                              SizedBox(width: 4),
+                              Icon(Icons.chevron_right_rounded,
+                                  size: 16, color: _brandEmerald),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                     ],
                   ),
                 ),

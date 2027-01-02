@@ -25,6 +25,10 @@ import {
   CreateSafetyZoneDto,
   UpdateSafetyZoneDto,
   UpdateExchangeRateDto,
+  UpdatePlatformConfigDto,
+  CreateCancellationPolicyDto,
+  UpdateCancellationPolicyDto,
+  ADMIN_CONFIG_KEYS,
 } from "./dto";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
@@ -149,6 +153,64 @@ export class AdminController {
       String(dto.rate),
     );
     return { exchangeRateUsdBob: dto.rate };
+  }
+
+  @Get("config")
+  @ApiOperation({ summary: "Get the configurable PlatformConfig keys and their current values" })
+  @ApiResponse({ status: 200, description: "Current platform config" })
+  async getPlatformConfig() {
+    const defaults: Record<(typeof ADMIN_CONFIG_KEYS)[number], number> = {
+      exchange_rate_usd_bob: 6.96,
+      commission_rate: 0.1,
+      instantanea_payment_minutes: 15,
+      escrow_auto_release_hours: 48,
+    };
+    const entries = await Promise.all(
+      ADMIN_CONFIG_KEYS.map(async (key) => [
+        key,
+        await this.platformConfig.getFloat(key, defaults[key]),
+      ] as const),
+    );
+    return Object.fromEntries(entries);
+  }
+
+  @Put("config")
+  @ApiOperation({ summary: "Update one PlatformConfig key (whitelist in ADMIN_CONFIG_KEYS)" })
+  @ApiResponse({ status: 200, description: "Config updated" })
+  async updatePlatformConfig(@Body() dto: UpdatePlatformConfigDto) {
+    await this.platformConfig.set(dto.key, String(dto.value));
+    return { [dto.key]: dto.value };
+  }
+
+  @Get("cancellation-policies")
+  @ApiOperation({ summary: "List all cancellation policies (admin only)" })
+  @ApiResponse({ status: 200, description: "Cancellation policies list" })
+  async listCancellationPolicies() {
+    return this.adminService.listCancellationPolicies();
+  }
+
+  @Post("cancellation-policies")
+  @ApiOperation({ summary: "Create a cancellation policy (admin only)" })
+  @ApiResponse({ status: 201, description: "Cancellation policy created" })
+  async createCancellationPolicy(@Body() dto: CreateCancellationPolicyDto) {
+    return this.adminService.createCancellationPolicy(dto);
+  }
+
+  @Put("cancellation-policies/:id")
+  @ApiOperation({ summary: "Update a cancellation policy (admin only)" })
+  @ApiResponse({ status: 200, description: "Cancellation policy updated" })
+  async updateCancellationPolicy(
+    @Param("id") id: string,
+    @Body() dto: UpdateCancellationPolicyDto,
+  ) {
+    return this.adminService.updateCancellationPolicy(id, dto);
+  }
+
+  @Delete("cancellation-policies/:id")
+  @ApiOperation({ summary: "Delete a cancellation policy (admin only)" })
+  @ApiResponse({ status: 200, description: "Cancellation policy deleted" })
+  async removeCancellationPolicy(@Param("id") id: string) {
+    return this.adminService.removeCancellationPolicy(id);
   }
 
   @Get("safety-zones")

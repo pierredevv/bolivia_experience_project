@@ -86,6 +86,9 @@ class ApiConstants {
   // Promotions
   static const promotions = '/promotions';
 
+  // Config pública (sin auth)
+  static const publicConfig = '/config/public';
+
   // Weather
   static const weatherCurrent = '/weather/current';
   static const weatherForecast = '/weather/forecast';

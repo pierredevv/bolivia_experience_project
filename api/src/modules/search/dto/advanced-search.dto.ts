@@ -1,6 +1,8 @@
-import { IsOptional, IsString, IsNumber, IsBoolean, IsUUID, Min, Max } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsNumber, IsBoolean, Matches, Min, Max } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+
+export const ADVANCED_SORT_FIELDS = ['rating', 'ratingAvg', 'distance', 'name', 'createdAt'];
 
 export class AdvancedSearchDto {
   @ApiPropertyOptional({ description: 'Search query' })
@@ -10,7 +12,7 @@ export class AdvancedSearchDto {
 
   @ApiPropertyOptional({ description: 'Filter by category ID' })
   @IsOptional()
-  @IsUUID()
+  @Matches(/^[\w-]+$/) // cuid, no UUID
   categoryId?: string;
 
   @ApiPropertyOptional({ description: 'Minimum rating (1-5)' })
@@ -56,17 +58,18 @@ export class AdvancedSearchDto {
   @ApiPropertyOptional({ description: 'Only featured places' })
   @IsOptional()
   @IsBoolean()
-  @Type(() => Boolean)
+  // Boolean("false") es true: se lee el valor crudo del query string.
+  @Transform(({ obj }) => obj.featured === true || obj.featured === 'true')
   featured?: boolean;
 
-  @ApiPropertyOptional({ description: 'Sort by: rating, distance, name, createdAt' })
+  @ApiPropertyOptional({ description: 'Sort field', enum: ADVANCED_SORT_FIELDS })
   @IsOptional()
-  @IsString()
+  @IsIn(ADVANCED_SORT_FIELDS)
   sortBy?: string;
 
   @ApiPropertyOptional({ description: 'Sort order: asc or desc' })
   @IsOptional()
-  @IsString()
+  @IsIn(['asc', 'desc'])
   sortOrder?: string;
 
   @ApiPropertyOptional({ description: 'Page number' })

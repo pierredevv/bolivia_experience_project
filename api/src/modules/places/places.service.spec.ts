@@ -258,17 +258,18 @@ describe("PlacesService", () => {
   });
 
   describe("remove", () => {
-    it("should delete place", async () => {
+    it("should deactivate the place instead of deleting it", async () => {
       const mockPlace = { id: "place-1", name: "Test Place" };
 
       mockPrisma.place.findUnique.mockResolvedValue(mockPlace);
-      mockPrisma.place.delete.mockResolvedValue(mockPlace);
+      mockPrisma.place.update.mockResolvedValue(mockPlace);
 
       const result = await service.remove("place-1");
 
       expect(result).toEqual(mockPlace);
-      expect(mockPrisma.place.delete).toHaveBeenCalledWith({
+      expect(mockPrisma.place.update).toHaveBeenCalledWith({
         where: { id: "place-1" },
+        data: { isActive: false },
       });
     });
 

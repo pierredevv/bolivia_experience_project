@@ -35,39 +35,39 @@ describe('Map & Weather (e2e)', () => {
   describe('GET /api/v1/map/nearby', () => {
     it('should return nearby places', async () => {
       const res = await request(app.getHttpServer())
-        .get('/api/v1/map/nearby?latitude=-17.7833&longitude=-63.1821&radius=5')
+        .get('/api/v1/map/nearby?lat=-17.7833&lng=-63.1821&radius=5000')
         .expect(200);
 
       expect(res.body.success).toBe(true);
-      expect(Array.isArray(res.body.data)).toBe(true);
+      expect(res.body.data.length).toBeGreaterThan(0);
     });
 
-    it('should handle missing parameters gracefully', async () => {
+    it('should reject missing parameters', async () => {
       const res = await request(app.getHttpServer())
         .get('/api/v1/map/nearby')
-        .expect(200);
+        .expect(400);
 
-      expect(res.body.success).toBe(true);
+      expect(res.body.success).toBe(false);
     });
   });
 
   describe('GET /api/v1/map/cluster', () => {
-    it('should return map clusters (or 500 on SQLite)', async () => {
+    it('should return map clusters', async () => {
       const res = await request(app.getHttpServer())
-        .get('/api/v1/map/cluster?bounds=-18,-64,-17,-63');
+        .get('/api/v1/map/cluster?neLat=-17&neLng=-63&swLat=-18&swLng=-64');
 
-      // Cluster queries require PostgreSQL spatial - may fail on SQLite
-      expect([200, 500]).toContain(res.status);
+      expect(res.status).toBe(200);
+      expect(res.body.data.length).toBeGreaterThan(0);
     });
   });
 
   describe('GET /api/v1/map/bounds', () => {
-    it('should return places within bounds (or 500 on SQLite)', async () => {
+    it('should return places within bounds', async () => {
       const res = await request(app.getHttpServer())
-        .get('/api/v1/map/bounds?north=-17&south=-18&east=-63&west=-64');
+        .get('/api/v1/map/bounds?neLat=-17&neLng=-63&swLat=-18&swLng=-64');
 
-      // Bounds queries require PostgreSQL spatial - may fail on SQLite
-      expect([200, 500]).toContain(res.status);
+      expect(res.status).toBe(200);
+      expect(res.body.data.length).toBeGreaterThan(0);
     });
   });
 
@@ -77,7 +77,7 @@ describe('Map & Weather (e2e)', () => {
         .get('/api/v1/weather/current');
 
       // Weather requires OpenWeatherMap API key - may fail without it
-      expect([200, 500, 502]).toContain(res.status);
+      expect([200, 502, 503]).toContain(res.status);
     });
   });
 
@@ -87,7 +87,7 @@ describe('Map & Weather (e2e)', () => {
         .get('/api/v1/weather/forecast');
 
       // Weather requires OpenWeatherMap API key - may fail without it
-      expect([200, 500, 502]).toContain(res.status);
+      expect([200, 502, 503]).toContain(res.status);
     });
   });
 });

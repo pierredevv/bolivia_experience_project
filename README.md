@@ -122,6 +122,30 @@ docker-compose up -d
 # Nginx: http://localhost:80
 ```
 
+### Cambios en el esquema de datos
+
+`api/prisma/schema.prisma` es la única fuente. Después de editarlo, desde `api/`:
+
+```bash
+npm run prisma:sync     # regenera schema.sqlite.prisma y schema.postgres.prisma (no editarlos a mano)
+npx prisma db push      # aplica el cambio a la base SQLite local
+```
+
+PostgreSQL usa `prisma/migrations/`, que el contenedor aplica al arrancar con
+`migrate deploy`. Cada cambio de esquema necesita su migración; el CI falla si
+falta. Con un PostgreSQL local al día:
+
+```bash
+mkdir prisma/migrations/<AAAAMMDDhhmmss>_<nombre>
+npx prisma migrate diff --from-url "$DATABASE_URL" \
+  --to-schema-datamodel prisma/schema.postgres.prisma --script \
+  > prisma/migrations/<AAAAMMDDhhmmss>_<nombre>/migration.sql
+```
+
+Una base PostgreSQL creada antes con `db push` no tiene historial: si ya coincide
+con el esquema, marcarla una vez con
+`npx prisma migrate resolve --applied 20270101000000_init`.
+
 ### Credenciales del Seed
 
 | Email | Password | Rol |

@@ -41,8 +41,6 @@ model User {
   referral            Referral?
   referredUses        ReferralUse[]
   reservations        Reservation[]
-  tours               Tour[]
-  tickets             Ticket[]
   payments        Payment[]
   supportTickets  SupportTicket[]
   products            Product[]
@@ -133,7 +131,6 @@ model Place {
   favorites  Favorite[]
   promotions Promotion[]
   reservations Reservation[]
-  tours      Tour[]
   products   Product[]
 
   @@index([categoryId])
@@ -245,8 +242,6 @@ model Event {
   isActive      Boolean  @default(true) @map("is_active")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
-
-  tickets Ticket[]
 
   @@index([dateStart])
   @@map("events")
@@ -451,22 +446,6 @@ model Reservation {
   @@map("reservations")
 }
 
-model Coupon {
-  id          String   @id @default(cuid())
-  code        String   @unique
-  description String
-  discount    Int
-  maxUses     Int      @map("max_uses")
-  usedCount   Int      @default(0) @map("used_count")
-  validFrom   DateTime @map("valid_from")
-  validUntil  DateTime @map("valid_until")
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at")
-
-  @@index([code])
-  @@map("coupons")
-}
-
 model Product {
   id                  String   @id @default(cuid())
   socioId             String   @map("socio_id")
@@ -630,53 +609,6 @@ model Settlement {
   @@index([socioId])
   @@index([status])
   @@map("settlements")
-}
-
-model Tour {
-  id          String   @id @default(cuid())
-  name        String
-  description String
-  descriptionEn String? @map("description_en")
-  price       Decimal
-  currency    String   @default("BOB")
-  duration    String
-  maxGroup    Int      @map("max_group")
-  providerId  String   @map("provider_id")
-  placeId     String?  @map("place_id")
-  isActive    Boolean  @default(true) @map("is_active")
-  ratingAvg   Float?   @map("rating_avg")
-  ratingCount Int      @default(0) @map("rating_count")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-
-  provider User   @relation(fields: [providerId], references: [id], onDelete: Cascade)
-  place    Place? @relation(fields: [placeId], references: [id], onDelete: SetNull)
-
-  @@index([providerId])
-  @@index([placeId])
-  @@map("tours")
-}
-
-model Ticket {
-  id           String   @id @default(cuid())
-  eventId      String   @map("event_id")
-  userId       String?  @map("user_id")
-  ticketType   String   @map("ticket_type")
-  price        Decimal
-  currency     String   @default("BOB")
-  status       String   @default("available")
-  qrCode       String?  @unique @map("qr_code")
-  purchasedAt  DateTime? @map("purchased_at")
-  usedAt       DateTime? @map("used_at")
-  createdAt    DateTime @default(now()) @map("created_at")
-
-  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  @@index([eventId])
-  @@index([userId])
-  @@index([qrCode])
-  @@map("tickets")
 }
 
 model Payment {

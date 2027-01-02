@@ -1,5 +1,7 @@
 import {
+  BadGatewayException,
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
   ForbiddenException,
@@ -11,12 +13,16 @@ import { PlatformConfigService } from "../platform-config/platform-config.servic
 import { NotificationsService } from "../notifications/notifications.service";
 import { GamificationService } from "../gamification/gamification.service";
 import { PaymentProviderRegistry } from "../payments/providers/payment-provider-registry.service";
+import { unitPriceFor } from "../products/pricing";
 import { CreateReservationDto } from "./dto";
 
-type Tx = any;
+// Tipado real: con `any` el compilador no avisó de que faltaba idempotencyKey.
+type Tx = Prisma.TransactionClient;
 
 @Injectable()
 export class ReservationsService {
+  private readonly logger = new Logger(ReservationsService.name);
+
   constructor(
     private prisma: PrismaService,
     private config: PlatformConfigService,
@@ -29,6 +35,56 @@ export class ReservationsService {
   @Cron("*/5 * * * *")
   async handleOverdueCron() {
     return this.expireOverdue();
+  }
+
+  // Libera automáticamente el escrow de reservas completadas/no-show una vez
+  // pasadas `escrow_auto_release_hours` desde la transición (ver complete()/
+  // noShow(), que ya no liberan de forma síncrona). Sin sistema de disputas
+  // en esta ronda, la liberación es incondicional una vez pasado ese tiempo.
+  @Cron("0 * * * *")
+  async handleEscrowReleaseCron() {
+    return this.releasePendingEscrow();
+  }
+
+  async releasePendingEscrow() {
+    const hours = await this.config.getInt("escrow_auto_release_hours", 48);
+    const cutoff = new Date(Date.now() - hours * 3600 * 1000);
+
+    const candidates = await this.prisma.reservation.findMany({
+      where: {
+        status: { in: ["completed", "no_show"] },
+        payments: { some: { status: "held" } },
+      },
+      include: {
+        product: true,
+        payments: { where: { status: "held" } },
+      },
+    });
+
+    let released = 0;
+    for (const reservation of candidates) {
+      const referenceDate =
+        reservation.status === "completed"
+          ? reservation.completedAt
+          : reservation.updatedAt;
+      if (!referenceDate || referenceDate > cutoff) continue;
+
+      const payment = reservation.payments[0];
+      if (!payment) continue;
+
+      await this.prisma.$transaction(async (tx) => {
+        await this.releaseAndSettle(tx, reservation, payment);
+      });
+
+      await this.notifications.notify(reservation.product!.socioId, {
+        title: "Pago liberado",
+        body: `El pago de tu reserva en ${reservation.product!.name} ya fue liberado a tu favor.`,
+        type: "settlement_released",
+        data: JSON.stringify({ reservationId: reservation.id }),
+      });
+      released++;
+    }
+    return { released };
   }
 
   // ---------- helpers ----------
@@ -66,6 +122,62 @@ export class ReservationsService {
     const rate = await this.config.getFloat("commission_rate", 0.1);
     const commissionAmount = Math.round(totalAmount * rate * 100) / 100;
     return { subtotal: totalAmount, commissionRate: rate, commissionAmount };
+  }
+
+  private computeTotal(product: any, partySize: number): number {
+    return Math.round(unitPriceFor(product, partySize) * partySize * 100) / 100;
+  }
+
+  // Datos del pago pendiente de una reserva. Lo comparten la modalidad
+  // instantánea y la solicitud confirmada para que ambas cobren igual: el
+  // subtotal y la comisión en BOB, y el monto del proveedor en USD.
+  private async buildReservationCharge(product: any, totalAmount: number) {
+    const escrow = await this.computeEscrow(totalAmount);
+    const rate = await this.config.getFloat("exchange_rate_usd_bob", 1);
+    const amount =
+      rate > 0 ? Math.round((totalAmount / rate) * 100) / 100 : totalAmount;
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const paymentId = `PAY-${suffix}`;
+    return {
+      paymentId,
+      amountCents: Math.round(amount * 100),
+      data: {
+        id: paymentId,
+        amount,
+        currency: "USD",
+        description: `Reserva: ${product.name}`,
+        type: "reservation",
+        provider: "stripe",
+        idempotencyKey: `stripe:${product.id}:${suffix}`,
+        subtotal: escrow.subtotal,
+        commissionRate: escrow.commissionRate,
+        commissionAmount: escrow.commissionAmount,
+        exchangeRateSnapshot: rate > 0 ? rate : 1,
+        status: "pending",
+      },
+    };
+  }
+
+  // Devuelve el dinero en el proveedor. Si falla, lanza y la reserva no se
+  // toca: nunca debe figurar como reembolsado algo que no se devolvió.
+  private async refundInProvider(payment: any, amount: number) {
+    try {
+      const provider = await this.paymentRegistry.getConfiguredProvider(
+        payment.provider,
+      );
+      await provider.refund(
+        payment.providerTransactionId,
+        Math.round(amount * 100),
+        `refund:${payment.id}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Reembolso fallido del pago ${payment.id} (${payment.provider}): ${error}`,
+      );
+      throw new BadGatewayException(
+        "No se pudo procesar el reembolso. Tu reserva sigue activa; intentá de nuevo más tarde.",
+      );
+    }
   }
 
   // Libera el pago retenido y crea la liquidación al socio.
@@ -216,16 +328,8 @@ export class ReservationsService {
       "instantanea_payment_minutes",
       15,
     );
-    const totalAmount = Math.round(Number(product.price) * dto.partySize * 100) / 100;
-    const escrow = await this.computeEscrow(totalAmount);
-    // Monto de cobro en USD del proveedor (productos en BOB → USD).
-    const usdRate = await this.config.getFloat("exchange_rate_usd_bob", 1);
-    const providerAmountUSD =
-      usdRate > 0 ? Math.round((totalAmount / usdRate) * 100) / 100 : totalAmount;
-    const paymentId = `PAY-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    const idempotencyKey = `stripe:${product.id}:${Date.now()}:${Math.random()
-      .toString(36)
-      .slice(2, 10)}`;
+    const totalAmount = this.computeTotal(product, dto.partySize);
+    const charge = await this.buildReservationCharge(product, totalAmount);
 
     const result = await this.withAtomicTx(async (tx) => {
       await this.assertCapacity(tx, product, serviceDate, dto.time, "before-create");
@@ -249,29 +353,18 @@ export class ReservationsService {
 
       const payment = await tx.payment.create({
         data: {
-          id: paymentId,
+          ...charge.data,
           userId,
           reservationId: reservation.id,
-          amount: providerAmountUSD,
-          currency: "USD",
-          description: `Reserva: ${product.name}`,
-          type: "reservation",
           referenceId: reservation.id,
-          provider: "stripe",
-          idempotencyKey,
-          subtotal: escrow.subtotal,
-          commissionRate: escrow.commissionRate,
-          commissionAmount: escrow.commissionAmount,
-          exchangeRateSnapshot: usdRate > 0 ? usdRate : 1,
-          status: "pending",
         },
       });
 
       return this.serializeReservation(reservation, payment);
     });
 
-    await this.provisionInstantaneaIntent(paymentId, {
-      amountCents: Math.round(providerAmountUSD * 100),
+    await this.provisionPaymentIntent(charge.paymentId, {
+      amountCents: charge.amountCents,
       description: `Reserva: ${product.name}`,
       reservationId: result.id,
       productId: product.id,
@@ -290,7 +383,7 @@ export class ReservationsService {
     });
 
     const freshPayment = await this.prisma.payment.findUnique({
-      where: { id: paymentId },
+      where: { id: charge.paymentId },
     });
     return { ...result, payment: freshPayment };
   }
@@ -298,7 +391,7 @@ export class ReservationsService {
   // Crea el PaymentIntent en el proveedor (Stripe) fuera de la transacción y
   // le asocia el clientSecret. Si Stripe no está configurado, el pago queda
   // con provider qr_banco_local y el QR simulado como fallback de desarrollo.
-  private async provisionInstantaneaIntent(
+  private async provisionPaymentIntent(
     paymentId: string,
     opts: {
       amountCents: number;
@@ -329,7 +422,7 @@ export class ReservationsService {
       const intent = await provider.createPaymentIntent({
         amountCents: opts.amountCents,
         currency: "USD",
-        idempotencyKey: `instantanea:${paymentId}`,
+        idempotencyKey: `reservation:${paymentId}`,
         description: opts.description,
         metadata: {
           paymentId,
@@ -537,9 +630,8 @@ export class ReservationsService {
       );
     }
     const product = reservation.product!;
-    const totalAmount =
-      Math.round(Number(product.price) * reservation.partySize * 100) / 100;
-    const escrow = await this.computeEscrow(totalAmount);
+    const totalAmount = this.computeTotal(product, reservation.partySize);
+    const charge = await this.buildReservationCharge(product, totalAmount);
 
     const result = await this.withAtomicTx(async (tx) => {
       await this.assertCapacity(
@@ -560,40 +652,28 @@ export class ReservationsService {
         },
       });
 
-      const paymentId = `PAY-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      const qrData = JSON.stringify({
-        version: "01",
-        merchant: "BoliviaExperience",
-        amount: totalAmount,
-        currency: product.currency || "BOB",
-        reference: paymentId,
-        timestamp: new Date().toISOString(),
-      });
-
       const payment = await tx.payment.create({
         data: {
-          id: paymentId,
+          ...charge.data,
           userId: reservation.userId,
           reservationId: reservation.id,
-          amount: totalAmount,
-          currency: product.currency || "BOB",
-          description: `Reserva: ${product.name}`,
-          type: "reservation",
           referenceId: reservation.id,
-          subtotal: escrow.subtotal,
-          commissionRate: escrow.commissionRate,
-          commissionAmount: escrow.commissionAmount,
-          status: "pending",
-          qrData,
         },
       });
 
       return { ...updated, payment };
     });
 
+    await this.provisionPaymentIntent(charge.paymentId, {
+      amountCents: charge.amountCents,
+      description: `Reserva: ${product.name}`,
+      reservationId: reservation.id,
+      productId: product.id,
+    });
+
     await this.notifications.notify(reservation.userId, {
       title: "Reserva confirmada",
-      body: `El socio confirmó tu solicitud en ${product.name}. Pagá con el QR para asegurar tu lugar.`,
+      body: `El socio confirmó tu solicitud en ${product.name}. Completá el pago para asegurar tu lugar.`,
       type: "reservation_confirmed",
       data: JSON.stringify({
         reservationId: result.id,
@@ -604,7 +684,10 @@ export class ReservationsService {
       }),
     });
 
-    return result;
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: charge.paymentId },
+    });
+    return { ...result, payment };
   }
 
   async reject(socioId: string, id: string) {
@@ -639,20 +722,12 @@ export class ReservationsService {
         "Solo se pueden completar reservas confirmadas",
       );
     }
-    const payment = await this.prisma.payment.findFirst({
-      where: { reservationId: id, status: "held" },
-    });
-
-    const result = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.reservation.update({
-        where: { id },
-        data: { status: "completed", completedAt: new Date() },
-      });
-      let settlement = null;
-      if (payment) {
-        settlement = await this.releaseAndSettle(tx, reservation, payment);
-      }
-      return { ...updated, settlement };
+    // El pago queda "held" — se libera por el cron de escrow
+    // (releasePendingEscrow) una vez pasadas escrow_auto_release_hours, no
+    // de forma inmediata al completar.
+    const result = await this.prisma.reservation.update({
+      where: { id },
+      data: { status: "completed", completedAt: new Date() },
     });
 
     const points = await this.gamification.grantReservationPoints(
@@ -695,20 +770,12 @@ export class ReservationsService {
         "Solo se puede marcar no-show a reservas confirmadas",
       );
     }
-    const payment = await this.prisma.payment.findFirst({
-      where: { reservationId: id, status: "held" },
-    });
-
-    const result = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.reservation.update({
-        where: { id },
-        data: { status: "no_show" },
-      });
-      let settlement = null;
-      if (payment) {
-        settlement = await this.releaseAndSettle(tx, reservation, payment);
-      }
-      return { ...updated, settlement };
+    // El pago queda "held" — se libera por el cron de escrow
+    // (releasePendingEscrow) una vez pasadas escrow_auto_release_hours, no
+    // de forma inmediata al marcar no-show.
+    const result = await this.prisma.reservation.update({
+      where: { id },
+      data: { status: "no_show" },
     });
 
     await this.notifications.notify(reservation.userId, {
@@ -746,30 +813,27 @@ export class ReservationsService {
       new Date(),
     );
 
-    const result = await this.prisma.$transaction(async (tx) => {
-      const payment = await tx.payment.findFirst({
-        where: { reservationId: id, status: { in: ["pending", "held"] } },
-      });
+    const payment = await this.prisma.payment.findFirst({
+      where: { reservationId: id, status: { in: ["pending", "held"] } },
+    });
 
-      let refundAmount: number | null = null;
+    // El reembolso se calcula sobre lo cobrado y en esa misma moneda (USD), no
+    // sobre el subtotal en BOB.
+    let refundAmount: number | null = null;
+    if (payment?.status === "held") {
+      refundAmount = Math.round(Number(payment.amount) * refundRate * 100) / 100;
+      if (refundAmount > 0) await this.refundInProvider(payment, refundAmount);
+    }
+
+    const result = await this.prisma.$transaction(async (tx) => {
       if (payment) {
-        if (payment.status === "held") {
-          refundAmount =
-            Math.round(Number(payment.subtotal) * refundRate * 100) / 100;
-          await tx.payment.update({
-            where: { id: payment.id },
-            data: {
-              status: "refunded",
-              refundedAt: new Date(),
-              refundAmount,
-            },
-          });
-        } else {
-          await tx.payment.update({
-            where: { id: payment.id },
-            data: { status: "cancelled" },
-          });
-        }
+        await tx.payment.update({
+          where: { id: payment.id },
+          data:
+            payment.status === "held"
+              ? { status: "refunded", refundedAt: new Date(), refundAmount }
+              : { status: "cancelled" },
+        });
       }
 
       const updated = await tx.reservation.update({

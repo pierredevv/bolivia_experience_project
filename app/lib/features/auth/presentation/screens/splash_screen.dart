@@ -122,7 +122,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                         ],
                       ),
                       child: Image.asset(
-                        'assets/images/app_icono.png',
+                        'assets/images/App_icono.png',
                         fit: BoxFit.contain,
                         errorBuilder: (context, error, stackTrace) {
                           // Resguardo si no encuentra el asset

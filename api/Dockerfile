@@ -6,8 +6,8 @@ COPY package*.json ./
 RUN npm ci
 COPY . .
 # The committed schema.prisma targets SQLite for local dev; the container runs PostgreSQL.
-# Derive the PostgreSQL schema from it so both stay in sync.
-RUN sed -i 's/provider = "sqlite"/provider = "postgresql"/' prisma/schema.prisma \
+RUN node prisma/sync-schemas.js \
+  && cp prisma/schema.postgres.prisma prisma/schema.prisma \
   && npx prisma generate
 RUN npm run build
 
@@ -21,4 +21,4 @@ COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/package.json ./
 RUN mkdir -p uploads
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma db push --skip-generate --accept-data-loss && node dist/main.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]

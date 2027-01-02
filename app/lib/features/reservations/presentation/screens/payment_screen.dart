@@ -14,6 +14,9 @@ class PaymentScreen extends ConsumerStatefulWidget {
   final String reservationId;
   final String placeName;
   final double amount;
+
+  /// Moneda de [amount]. Null = precio del catálogo en BOB.
+  final String? currency;
   final int partySize;
   final String date;
   final String time;
@@ -29,6 +32,7 @@ class PaymentScreen extends ConsumerStatefulWidget {
     required this.reservationId,
     required this.placeName,
     required this.amount,
+    this.currency,
     required this.partySize,
     required this.date,
     required this.time,
@@ -211,8 +215,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   String _httpErrorMessage(Object e) {
     if (e is DioException) {
       final data = e.response?.data;
-      if (data is Map && data['message'] != null) {
-        return data['message'].toString();
+      final error = data is Map ? data['error'] : null;
+      if (error is Map && error['message'] != null) {
+        return error['message'].toString();
       }
       return e.message ?? 'Error de conexión';
     }
@@ -329,6 +334,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           time: widget.time,
           partySize: widget.partySize,
           amount: widget.amount,
+          currency: widget.currency,
           onDone: () => _goToMyReservations(),
         );
       case _PaymentPhase.awaiting:
@@ -359,25 +365,26 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             ),
             child: Column(
               children: [
-                // Countdown
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.brandDark.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(20),
+                // Solo la reserva instantánea tiene plazo de pago.
+                if (widget.expiresAt != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.brandDark.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.timer_outlined, size: 16, color: AppColors.brandDark),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Válido por ${_timeLeft()}',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.brandDark),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.timer_outlined, size: 16, color: AppColors.brandDark),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Válido por ${_timeLeft()}',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.brandDark),
-                      ),
-                    ],
-                  ),
-                ),
                 const SizedBox(height: 20),
 
                 // Summary
@@ -390,7 +397,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  formatCurrency(widget.amount),
+                  formatCurrency(widget.amount, currency: widget.currency),
                   style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.brandDark),
                 ),
                 const SizedBox(height: 20),
@@ -647,6 +654,7 @@ class _SuccessView extends StatelessWidget {
   final String time;
   final int partySize;
   final double amount;
+  final String? currency;
   final VoidCallback onDone;
 
   const _SuccessView({
@@ -655,6 +663,7 @@ class _SuccessView extends StatelessWidget {
     required this.time,
     required this.partySize,
     required this.amount,
+    this.currency,
     required this.onDone,
   });
 
@@ -686,7 +695,7 @@ class _SuccessView extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '$partySize persona(s) • ${formatCurrency(amount)}',
+              '$partySize persona(s) • ${formatCurrency(amount, currency: currency)}',
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.brandDark),
             ),
             const SizedBox(height: 28),

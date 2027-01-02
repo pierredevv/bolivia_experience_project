@@ -6,11 +6,24 @@ import {
   IsInt,
   IsNumber,
   IsNotEmpty,
+  IsArray,
   Min,
   Max,
+  ValidateNested,
 } from "class-validator";
+import { Type } from "class-transformer";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { PaginationDto } from "../../../common/dto/pagination.dto";
+
+// Llaves de PlatformConfig administrables desde el panel admin (lista
+// blanca — ver PUT /admin/config). No incluye los flags
+// payments_provider_*_enabled, que se gestionan aparte.
+export const ADMIN_CONFIG_KEYS = [
+  "exchange_rate_usd_bob",
+  "commission_rate",
+  "instantanea_payment_minutes",
+  "escrow_auto_release_hours",
+] as const;
 
 export class AdminUsersDto extends PaginationDto {
   @ApiPropertyOptional()
@@ -130,6 +143,81 @@ export class UpdateSafetyZoneDto {
   @IsOptional()
   @IsString()
   city?: string;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
+
+export class UpdatePlatformConfigDto {
+  @ApiProperty({ enum: ADMIN_CONFIG_KEYS })
+  @IsIn(ADMIN_CONFIG_KEYS)
+  key: (typeof ADMIN_CONFIG_KEYS)[number];
+
+  @ApiProperty({ example: 6.96 })
+  @IsNumber()
+  value: number;
+}
+
+export class CancellationRuleDto {
+  @ApiPropertyOptional({
+    example: 48,
+    description: "Horas antes del servicio. Omitir en la última regla (tarifa base, sin antelación mínima).",
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  hastaHoras?: number;
+
+  @ApiProperty({ example: 100, description: "% de reembolso para esta regla" })
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  reembolso: number;
+}
+
+export class CreateCancellationPolicyDto {
+  @ApiProperty({ example: "Flexible" })
+  @IsString()
+  @IsNotEmpty()
+  name: string;
+
+  @ApiPropertyOptional({ example: "Reembolso completo hasta 48h antes" })
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiProperty({ type: [CancellationRuleDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CancellationRuleDto)
+  rules: CancellationRuleDto[];
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
+
+export class UpdateCancellationPolicyDto {
+  @ApiPropertyOptional({ example: "Flexible" })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  name?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiPropertyOptional({ type: [CancellationRuleDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CancellationRuleDto)
+  rules?: CancellationRuleDto[];
 
   @ApiPropertyOptional({ example: true })
   @IsOptional()

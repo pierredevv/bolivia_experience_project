@@ -1,0 +1,12 @@
+# Texto siempre en LF (repo y copia de trabajo), para evitar diffs falsos por CRLF.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.jar binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary

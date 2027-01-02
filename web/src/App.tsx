@@ -15,6 +15,7 @@ const AdminReviews = lazy(() => import('./pages/admin/Reviews'))
 const AdminEvents = lazy(() => import('./pages/admin/Events'))
 const AdminPromotions = lazy(() => import('./pages/admin/Promotions'))
 const AdminCategories = lazy(() => import('./pages/admin/Categories'))
+const AdminCancellationPolicies = lazy(() => import('./pages/admin/CancellationPolicies'))
 const AdminSettings = lazy(() => import('./pages/admin/Settings'))
 const AdminBusinesses = lazy(() => import('./pages/admin/Businesses'))
 const AdminSupport = lazy(() => import('./pages/admin/Support'))
@@ -35,6 +36,8 @@ const EmpresaStats = lazy(() => import('./pages/empresa/Stats'))
 const EmpresaPhotos = lazy(() => import('./pages/empresa/Photos'))
 const EmpresaReservations = lazy(() => import('./pages/empresa/Reservations'))
 const EmpresaExperiences = lazy(() => import('./pages/empresa/Experiences'))
+const EmpresaProducts = lazy(() => import('./pages/empresa/Products'))
+const EmpresaSettlements = lazy(() => import('./pages/empresa/Settlements'))
 
 // Legal Pages
 const PrivacyPolicy = lazy(() => import('./pages/legal/PrivacyPolicy'))
@@ -85,6 +88,7 @@ function App() {
               <Route path="events" element={<AdminEvents />} />
               <Route path="promotions" element={<AdminPromotions />} />
               <Route path="categories" element={<AdminCategories />} />
+              <Route path="cancellation-policies" element={<AdminCancellationPolicies />} />
               <Route path="settings" element={<AdminSettings />} />
             </Route>
           </Route>
@@ -94,9 +98,11 @@ function App() {
             <Route path="/business" element={<BusinessLayout />}>
               <Route index element={<EmpresaDashboard />} />
               <Route path="place" element={<EmpresaPlace />} />
+              <Route path="products" element={<EmpresaProducts />} />
               <Route path="experiences" element={<EmpresaExperiences />} />
               <Route path="reviews" element={<EmpresaReviews />} />
               <Route path="reservations" element={<EmpresaReservations />} />
+              <Route path="settlements" element={<EmpresaSettlements />} />
               <Route path="promotions" element={<EmpresaPromotions />} />
               <Route path="stats" element={<EmpresaStats />} />
               <Route path="photos" element={<EmpresaPhotos />} />

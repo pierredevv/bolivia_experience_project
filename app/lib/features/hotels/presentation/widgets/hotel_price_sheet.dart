@@ -57,7 +57,7 @@ class _HotelPriceSheetState extends ConsumerState<HotelPriceSheet> {
           ),
           const SizedBox(height: 16),
           Text(
-            '${currencySymbol(effectiveCurrencyCode())} 0 – ${_value.round()}',
+            formatPriceRange(0, _value),
             style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
@@ -76,9 +76,9 @@ class _HotelPriceSheetState extends ConsumerState<HotelPriceSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${currencySymbol(effectiveCurrencyCode())} 0',
+              Text(formatPrice(0),
                   style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-              Text('${currencySymbol(effectiveCurrencyCode())} ${_max.round()}',
+              Text(formatPrice(_max),
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textSecondary)),
             ],

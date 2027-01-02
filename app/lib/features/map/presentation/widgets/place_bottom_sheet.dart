@@ -23,7 +23,7 @@ class PlaceBottomSheet extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.15),
+            color: Colors.black.withValues(alpha: 0.15),
             blurRadius: 20,
             offset: const Offset(0, -5),
           ),
@@ -67,18 +67,18 @@ class PlaceBottomSheet extends StatelessWidget {
                               child: CachedNetworkImage(
                                 imageUrl: place.primaryPhoto!,
                                 fit: BoxFit.cover,
-                                placeholder: (context, url) => Center(
+                                placeholder: (context, url) => const Center(
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
                                     color: AppColors.primary600,
                                   ),
                                 ),
-                                errorWidget: (context, url, error) => Center(
+                                errorWidget: (context, url, error) => const Center(
                                   child: Icon(Icons.image, color: AppColors.neutral400),
                                 ),
                               ),
                             )
-                          : Center(
+                          : const Center(
                               child: Icon(Icons.place, size: 32, color: AppColors.neutral400),
                             ),
                     ),
@@ -107,7 +107,7 @@ class PlaceBottomSheet extends StatelessWidget {
                               ),
                               child: Text(
                                 place.categoryName!,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   color: AppColors.primary700,
                                   fontSize: 11,
                                 ),
@@ -116,7 +116,7 @@ class PlaceBottomSheet extends StatelessWidget {
                           const SizedBox(height: 6),
                           Row(
                             children: [
-                              Icon(Icons.star, size: 14, color: AppColors.secondary500),
+                              const Icon(Icons.star, size: 14, color: AppColors.secondary500),
                               const SizedBox(width: 4),
                               Text(
                                 '${place.ratingAvg.toStringAsFixed(1)} (${place.ratingCount})',
@@ -124,7 +124,7 @@ class PlaceBottomSheet extends StatelessWidget {
                               ),
                               if (place.distanceMeters != null) ...[
                                 const SizedBox(width: 12),
-                                Icon(Icons.location_on, size: 12, color: AppColors.neutral400),
+                                const Icon(Icons.location_on, size: 12, color: AppColors.neutral400),
                                 const SizedBox(width: 4),
                                 Text(
                                   _formatDistance(place.distanceMeters!),
@@ -141,7 +141,7 @@ class PlaceBottomSheet extends StatelessWidget {
 
                     // Close button
                     IconButton(
-                      icon: Icon(Icons.close, color: AppColors.neutral500),
+                      icon: const Icon(Icons.close, color: AppColors.neutral500),
                       onPressed: onClose,
                     ),
                   ],
@@ -152,7 +152,7 @@ class PlaceBottomSheet extends StatelessWidget {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Icon(Icons.location_on, size: 16, color: AppColors.neutral500),
+                      const Icon(Icons.location_on, size: 16, color: AppColors.neutral500),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -180,7 +180,7 @@ class PlaceBottomSheet extends StatelessWidget {
                         label: const Text('Cómo llegar'),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          side: BorderSide(color: AppColors.primary700),
+                          side: const BorderSide(color: AppColors.primary700),
                           foregroundColor: AppColors.primary700,
                         ),
                       ),

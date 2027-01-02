@@ -45,6 +45,20 @@ export class PaymentProviderRegistry {
     return provider;
   }
 
+  /**
+   * Proveedor con credenciales, aunque esté deshabilitado para cobros nuevos:
+   * apagar un método de pago no debe impedir reembolsar lo ya cobrado con él.
+   */
+  async getConfiguredProvider(name: string): Promise<PaymentProvider> {
+    const provider = this.map()[name];
+    if (!provider || !(await provider.isEnabled())) {
+      throw new NotFoundException(
+        `El proveedor de pago ${name} no está configurado`,
+      );
+    }
+    return provider;
+  }
+
   async getProviderIfAvailable(name: string): Promise<PaymentProvider | null> {
     try {
       return await this.getProvider(name);

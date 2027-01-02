@@ -311,6 +311,20 @@ describe("AuthService", () => {
       ).rejects.toThrow(UnauthorizedException);
     });
 
+    it("should reject a valid refresh token that belongs to another user", async () => {
+      mockPrisma.refreshToken.findUnique.mockResolvedValue({
+        id: "token-1",
+        userId: "user-1",
+        token: "valid-refresh-token",
+        expiresAt: new Date(Date.now() + 86400000),
+        revoked: false,
+      });
+
+      await expect(
+        service.refreshToken("victim", "valid-refresh-token"),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
     it("should throw UnauthorizedException for revoked refresh token", async () => {
       const mockStoredToken = {
         id: "token-1",

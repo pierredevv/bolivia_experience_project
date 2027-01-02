@@ -19,6 +19,9 @@ describe("EmpresaService", () => {
     favorite: {
       count: jest.fn(),
     },
+    settlement: {
+      findMany: jest.fn(),
+    },
   };
 
   beforeEach(async () => {
@@ -238,6 +241,25 @@ describe("EmpresaService", () => {
       await expect(service.getOwnerDashboard("invalid-user")).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe("getSettlements", () => {
+    it("should list settlements for the socio ordered by newest first", async () => {
+      const settlements = [
+        { id: "s1", socioId: "user-1", grossAmount: 100, commissionAmount: 10, netAmount: 90, status: "released" },
+      ];
+      mockPrisma.settlement.findMany.mockResolvedValue(settlements);
+
+      const result = await service.getSettlements("user-1");
+
+      expect(mockPrisma.settlement.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { socioId: "user-1" },
+          orderBy: { createdAt: "desc" },
+        }),
+      );
+      expect(result).toEqual(settlements);
     });
   });
 });

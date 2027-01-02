@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import '../../../../config/api_constants.dart';
 
@@ -6,6 +7,8 @@ class Product {
   final String name;
   final String? description;
   final double price;
+  final double? pricePerAdult;
+  final String? tramosPrecioJson;
   final String currency;
   final int? capacity;
   final String modalidadReserva;
@@ -16,6 +19,8 @@ class Product {
     required this.name,
     this.description,
     required this.price,
+    this.pricePerAdult,
+    this.tramosPrecioJson,
     this.currency = 'BOB',
     this.capacity,
     this.modalidadReserva = 'ninguna',
@@ -28,11 +33,41 @@ class Product {
       name: json['name']?.toString() ?? '',
       description: json['description']?.toString(),
       price: double.tryParse(json['price']?.toString() ?? '') ?? 0,
+      pricePerAdult: double.tryParse(json['pricePerAdult']?.toString() ?? ''),
+      tramosPrecioJson: json['tramosPrecioJson']?.toString(),
       currency: json['currency']?.toString() ?? 'BOB',
       capacity: json['capacity'] != null ? int.tryParse(json['capacity'].toString()) : null,
       modalidadReserva: json['modalidadReserva']?.toString() ?? 'ninguna',
       type: json['type']?.toString() ?? 'actividad',
     );
+  }
+
+  /// Precio por persona en BOB. Misma regla que `unitPriceFor` en el backend
+  /// (api/src/modules/products/pricing.ts): tramo > por adulto > base.
+  double unitPrice(int partySize) {
+    for (final tramo in _tramos()) {
+      final min = num.tryParse('${tramo['min']}') ?? 1;
+      final max = num.tryParse('${tramo['max']}') ?? double.infinity;
+      final precio = num.tryParse('${tramo['precio']}') ?? 0;
+      if (partySize >= min && partySize <= max && precio > 0) {
+        return precio.toDouble();
+      }
+    }
+    final perAdult = pricePerAdult ?? 0;
+    return perAdult > 0 ? perAdult : price;
+  }
+
+  List<Map<String, dynamic>> _tramos() {
+    final raw = tramosPrecioJson;
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final parsed = jsonDecode(raw);
+      return parsed is List
+          ? parsed.whereType<Map<String, dynamic>>().toList()
+          : const [];
+    } on FormatException {
+      return const [];
+    }
   }
 
   bool get isInstantanea => modalidadReserva == 'instantanea';
@@ -240,7 +275,7 @@ class PlacesService {
   Future<bool> checkFavorite(String placeId) async {
     try {
       final response = await _dio.get(ApiConstants.checkFavorite(placeId));
-      final data = response.data;
+      final data = response.data['data'] ?? response.data;
       return data['isFavorite'] ?? false;
     } catch (e) {
       return false;

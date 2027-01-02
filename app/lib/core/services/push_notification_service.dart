@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:go_router/go_router.dart';
 import 'package:dio/dio.dart';
 import '../../config/api_constants.dart';
+import '../../config/router.dart';
 import '../auth/token_manager.dart';
 
 class PushNotificationService {
@@ -87,12 +89,34 @@ class PushNotificationService {
   }
 
   static void _navigateToScreen(Map<String, dynamic> data) {
-    final type = data['type'];
-    final id = data['id'];
+    final type = data['type']?.toString() ?? '';
+    final route = _routeForNotification(type, data);
+    if (route == null) return;
 
-    // Navigation will be handled by the router
-    // This is a placeholder for the actual navigation logic
-    debugPrint('Navigate to: $type/$id');
+    final context = rootNavigatorKey.currentContext;
+    if (context == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      GoRouter.of(context).push(route);
+    });
+  }
+
+  /// Mapea el `type`/payload de la notificación (ver NotificationsService en
+  /// el backend) a una ruta navegable de la app. `null` = no hay pantalla
+  /// a la que ir (se ignora el tap).
+  static String? _routeForNotification(String type, Map<String, dynamic> data) {
+    if (type.startsWith('reservation')) {
+      return '/reservations';
+    }
+    if (type == 'support') {
+      final ticketId = data['ticketId']?.toString();
+      return ticketId != null && ticketId.isNotEmpty
+          ? '/support/$ticketId'
+          : '/support';
+    }
+    if (type == 'badge_earned') {
+      return '/profile/gamification';
+    }
+    return null;
   }
 
   static Future<void> _showLocalNotification({

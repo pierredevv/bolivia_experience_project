@@ -16,6 +16,7 @@ import '../features/favorites/presentation/screens/favorites_screen.dart';
 import '../features/profile/presentation/screens/profile_screen.dart';
 import '../features/places/presentation/screens/place_detail_screen.dart';
 import '../features/places/presentation/screens/places_list_screen.dart';
+import '../features/places/presentation/screens/nearby_screen.dart';
 import '../features/events/presentation/screens/create_event_screen.dart';
 import '../features/events/presentation/screens/event_detail_screen.dart';
 import '../features/reviews/presentation/screens/create_review_screen.dart';
@@ -162,6 +163,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/nearby',
+        builder: (context, state) => const NearbyScreen(),
+      ),
+      GoRoute(
         path: '/places/:id',
         builder: (context, state) => PlaceDetailScreen(
           placeId: state.pathParameters['id']!,
@@ -299,6 +304,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             reservationId: extra['reservationId']?.toString() ?? '',
             placeName: extra['placeName']?.toString() ?? '',
             amount: (extra['amount'] is num ? extra['amount'] as num : 0).toDouble(),
+            currency: extra['currency']?.toString(),
             partySize: extra['partySize'] is int ? extra['partySize'] as int : 1,
             date: extra['date']?.toString() ?? '',
             time: extra['time']?.toString() ?? '',

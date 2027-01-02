@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../data/auth_service.dart';
 import '../../../../core/network/dio_provider.dart';
+import '../../../../core/auth/session_refresher.dart';
 import '../../../../core/auth/token_manager.dart';
 import '../../../../config/api_constants.dart';
 import '../../../onboarding/data/onboarding_preferences.dart';
@@ -50,39 +51,56 @@ class AuthNotifier extends StateNotifier<AuthState> {
     _checkInitialAuth();
   }
 
-  void _checkInitialAuth() async {
-    if (TokenManager.hasToken) {
-      try {
-        final dio = Dio(
-          BaseOptions(
-            baseUrl: ApiConstants.baseUrl,
-            connectTimeout: const Duration(seconds: 10),
-            receiveTimeout: const Duration(seconds: 10),
-          ),
-        );
-        final response = await dio.get(
-          ApiConstants.userProfile,
-          options: Options(
-            headers: {'Authorization': 'Bearer ${TokenManager.token}'},
-          ),
-        );
-
-        if (response.statusCode == 200) {
-          state = AuthState(
-            status: AuthStatus.authenticated,
-            token: TokenManager.token,
-          );
-        } else {
-          await TokenManager.clear();
-          state = const AuthState(status: AuthStatus.unauthenticated);
-        }
-      } catch (e) {
-        await TokenManager.clear();
-        state = const AuthState(status: AuthStatus.unauthenticated);
-      }
-    } else {
+  Future<void> _checkInitialAuth() async {
+    if (!TokenManager.hasToken) {
       state = const AuthState(status: AuthStatus.unauthenticated);
+      return;
     }
+
+    if (await _isSessionRejected()) {
+      await TokenManager.clear();
+      state = const AuthState(status: AuthStatus.unauthenticated);
+      return;
+    }
+    // Sin red la sesión se conserva: se validará en la próxima petición.
+    state = AuthState(
+      status: AuthStatus.authenticated,
+      token: TokenManager.token,
+    );
+  }
+
+  Future<bool> _isSessionRejected() async {
+    final dio = Dio(
+      BaseOptions(
+        baseUrl: ApiConstants.baseUrl,
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 10),
+      ),
+    );
+    try {
+      await dio.get(
+        ApiConstants.userProfile,
+        options: Options(
+          headers: {'Authorization': 'Bearer ${TokenManager.token}'},
+        ),
+      );
+      return false;
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 401) return false;
+      final result = await SessionRefresher.instance.refresh();
+      return result == RefreshResult.rejected;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _saveSession(Map<dynamic, dynamic> data, String token) {
+    final user = data['user'];
+    return TokenManager.save(
+      token,
+      refreshToken: data['refreshToken']?.toString(),
+      userId: user is Map ? user['id']?.toString() : null,
+    );
   }
 
   Future<void> login(String email, String password) async {
@@ -97,7 +115,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final token = data['accessToken'] ?? data['token'];
 
       if (token != null) {
-        await TokenManager.save(token);
+        await _saveSession(data, token);
         state = AuthState(status: AuthStatus.authenticated, token: token);
         _syncOnboardingPreferences();
       } else {
@@ -165,7 +183,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final data = response['data'] ?? response;
       final token = data['accessToken'] ?? data['token'];
       if (token != null) {
-        await TokenManager.save(token);
+        await _saveSession(data, token);
         state = AuthState(status: AuthStatus.authenticated, token: token);
         _syncOnboardingPreferences();
       } else {

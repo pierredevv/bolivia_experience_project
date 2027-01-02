@@ -84,6 +84,10 @@ export class ProductsService {
         tieneOferta: dto.tieneOferta,
         reembolsable: dto.reembolsable,
         pagoDiferido: dto.pagoDiferido,
+        subcategoriaTour: dto.subcategoriaTour,
+        tramosPrecioJson: dto.tramosPrecio
+          ? JSON.stringify(dto.tramosPrecio)
+          : undefined,
         priceUpdatedAt: new Date(),
       },
       include: { place: { select: { id: true, name: true, address: true } } },
@@ -394,6 +398,14 @@ export class ProductsService {
     });
   }
 
+  /** Políticas de cancelación activas, para que el socio elija una al crear/editar un producto. */
+  async findCancellationPolicies() {
+    return this.prisma.cancellationPolicy.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+    });
+  }
+
   private async findOwnedOrThrow(id: string, socioId: string) {
     const product = await this.prisma.product.findUnique({ where: { id } });
     if (!product) throw new NotFoundException("Producto no encontrado");
@@ -636,6 +648,10 @@ export class ProductsService {
         tieneOferta: dto.tieneOferta,
         reembolsable: dto.reembolsable,
         pagoDiferido: dto.pagoDiferido,
+        subcategoriaTour: dto.subcategoriaTour,
+        tramosPrecioJson: dto.tramosPrecio
+          ? JSON.stringify(dto.tramosPrecio)
+          : undefined,
         priceUpdatedAt: dto.price !== undefined ? new Date() : undefined,
       },
       include: { place: { select: { id: true, name: true, address: true } } },

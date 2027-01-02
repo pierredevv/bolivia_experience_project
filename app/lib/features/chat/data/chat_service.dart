@@ -36,7 +36,9 @@ class ChatService {
         if (conversationId != null) 'conversationId': conversationId,
       },
     );
-    final data = response.data is Map ? response.data : {};
+    final data = response.data is Map
+        ? (response.data['data'] ?? {})
+        : {};
     return ChatReply(
       reply: data['reply']?.toString() ?? '',
       conversationId: data['conversationId']?.toString() ?? '',

@@ -60,7 +60,8 @@ class SearchService {
       '${ApiConstants.search}/advanced',
       queryParameters: params,
     );
-    final data = response.data;
+    final body = response.data;
+    final data = body is Map ? body['data'] : null;
     if (data is Map<String, dynamic>) {
       return data;
     }

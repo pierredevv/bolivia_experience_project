@@ -28,6 +28,13 @@ describe("AdminService", () => {
       delete: jest.fn(),
       findUnique: jest.fn(),
     },
+    cancellationPolicy: {
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      findUnique: jest.fn(),
+    },
   };
 
   beforeEach(async () => {
@@ -271,6 +278,68 @@ describe("AdminService", () => {
       await expect(service.removeSafetyZone("missing")).rejects.toThrow(
         "Safety zone not found",
       );
+    });
+  });
+
+  describe("cancellation policies", () => {
+    const policyRow = {
+      id: "cp-1",
+      name: "Flexible",
+      description: "Reembolso completo hasta 48h antes",
+      rulesJson: JSON.stringify([
+        { hastaHoras: 48, reembolso: 100 },
+        { reembolso: 0 },
+      ]),
+      isActive: true,
+      createdAt: new Date(),
+    };
+
+    it("should list policies parsing rulesJson into rules", async () => {
+      mockPrisma.cancellationPolicy.findMany.mockResolvedValue([policyRow]);
+
+      const result = await service.listCancellationPolicies();
+
+      expect(result[0].rules).toEqual([
+        { hastaHoras: 48, reembolso: 100 },
+        { reembolso: 0 },
+      ]);
+      expect((result[0] as any).rulesJson).toBeUndefined();
+    });
+
+    it("should create a policy serializing rules to JSON", async () => {
+      mockPrisma.cancellationPolicy.create.mockResolvedValue(policyRow);
+
+      await service.createCancellationPolicy({
+        name: "Flexible",
+        rules: [{ hastaHoras: 48, reembolso: 100 }, { reembolso: 0 }],
+      } as any);
+
+      expect(mockPrisma.cancellationPolicy.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          name: "Flexible",
+          rulesJson: JSON.stringify([
+            { hastaHoras: 48, reembolso: 100 },
+            { reembolso: 0 },
+          ]),
+          isActive: true,
+        }),
+      });
+    });
+
+    it("should throw NotFound when updating a missing policy", async () => {
+      mockPrisma.cancellationPolicy.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.updateCancellationPolicy("missing", { name: "X" } as any),
+      ).rejects.toThrow("Cancellation policy not found");
+    });
+
+    it("should throw NotFound when deleting a missing policy", async () => {
+      mockPrisma.cancellationPolicy.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.removeCancellationPolicy("missing"),
+      ).rejects.toThrow("Cancellation policy not found");
     });
   });
 });

@@ -171,4 +171,22 @@ export class EmpresaService {
       recentReviews,
     };
   }
+
+  /** Liquidaciones (bruto/comisión/neto) del socio autenticado. */
+  async getSettlements(socioId: string) {
+    return this.prisma.settlement.findMany({
+      where: { socioId },
+      include: {
+        payment: {
+          select: {
+            id: true,
+            description: true,
+            reservationId: true,
+            releasedAt: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
 }

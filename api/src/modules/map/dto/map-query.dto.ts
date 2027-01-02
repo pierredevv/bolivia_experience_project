@@ -1,6 +1,9 @@
-import { IsLatitude, IsLongitude, IsOptional, IsUUID, IsInt, Min, Max } from 'class-validator';
+import { IsLatitude, IsLongitude, IsOptional, IsInt, Matches, Min, Max } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+
+// Los ids de Prisma son cuid (no UUID).
+const ID_PATTERN = /^[\w-]+$/;
 
 export class NearbyQueryDto {
   @ApiProperty({ example: -17.7833 })
@@ -23,7 +26,7 @@ export class NearbyQueryDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsUUID()
+  @Matches(ID_PATTERN)
   categoryId?: string;
 }
 
@@ -52,6 +55,6 @@ export class ClusterQueryDto {
 export class BoundsQueryDto extends ClusterQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
-  @IsUUID()
+  @Matches(ID_PATTERN)
   categoryId?: string;
 }

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/dio_provider.dart';
 import '../../data/reservations_service.dart';
@@ -67,10 +68,18 @@ class ReservationsNotifier extends StateNotifier<ReservationsState> {
     }
   }
 
-  Future<void> cancel(String id) async {
+  /// Devuelve null si se canceló, o el motivo para mostrar (ej. el reembolso
+  /// falló y la reserva sigue activa).
+  Future<String?> cancel(String id) async {
     try {
       await _service.cancelReservation(id);
-      await loadAll();
-    } catch (_) {}
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      final error = body is Map ? body['error'] : null;
+      final message = error is Map ? error['message'] : null;
+      return message is String ? message : 'No se pudo cancelar la reserva.';
+    }
+    await loadAll();
+    return null;
   }
 }

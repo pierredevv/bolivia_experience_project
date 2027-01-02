@@ -60,4 +60,11 @@ export class EmpresaController {
   async getDashboard(@CurrentUser("id") userId: string) {
     return this.empresaService.getOwnerDashboard(userId);
   }
+
+  @Get("settlements")
+  @ApiOperation({ summary: "List settlements (payouts) for current empresa user" })
+  @ApiResponse({ status: 200, description: "Settlements list" })
+  async getSettlements(@CurrentUser("id") userId: string) {
+    return this.empresaService.getSettlements(userId);
+  }
 }

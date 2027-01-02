@@ -22,6 +22,12 @@ class _MyReservationsScreenState extends ConsumerState<MyReservationsScreen> {
     Future.microtask(() => ref.read(reservationsProvider.notifier).loadAll());
   }
 
+  Future<void> _cancel(String id) async {
+    final error = await ref.read(reservationsProvider.notifier).cancel(id);
+    if (error == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(reservationsProvider);
@@ -53,7 +59,7 @@ class _MyReservationsScreenState extends ConsumerState<MyReservationsScreen> {
                 children: [
                   _ReservationsTab(
                     reservations: state.reservations,
-                    onCancel: (id) => ref.read(reservationsProvider.notifier).cancel(id),
+                    onCancel: _cancel,
                   ),
                   _PaymentsTab(payments: state.payments),
                 ],
@@ -78,7 +84,7 @@ class _ReservationsTab extends StatelessWidget {
   String _statusLabel(Reservation r) {
     switch (r.status) {
       case 'confirmed':
-        return 'Confirmada';
+        return r.needsPayment ? 'Confirmada · falta pagar' : 'Confirmada';
       case 'cancelled':
         return 'Cancelada';
       case 'rejected':
@@ -119,13 +125,15 @@ class _ReservationsTab extends StatelessWidget {
     final place = r.place is Map<String, dynamic> ? (r.place as Map<String, dynamic>) : null;
     final placeId = place?['id']?.toString() ?? '';
     final placeName = place?['name']?.toString() ?? '';
-    final amount = payment?['amount'] is num
+    final charged = payment?['amount'] is num;
+    final amount = charged
         ? (payment!['amount'] as num).toDouble()
         : r.totalAmount;
     context.push('/places/$placeId/reserve/pay', extra: {
       'reservationId': r.id,
       'placeName': placeName,
       'amount': amount,
+      'currency': charged ? payment!['currency']?.toString() : null,
       'partySize': r.partySize,
       'date': r.date,
       'time': r.time,
@@ -134,7 +142,9 @@ class _ReservationsTab extends StatelessWidget {
       'provider': payment?['provider']?.toString(),
       'clientSecret': payment?['paymentIntentClientSecret']?.toString(),
       'payUrl': payment?['payUrl']?.toString(),
-      'expiresAt': r.responseDeadline?.toIso8601String(),
+      // En una solicitud ese plazo era el del socio para responder.
+      'expiresAt':
+          r.isInstantanea ? r.responseDeadline?.toIso8601String() : null,
     });
   }
 

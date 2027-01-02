@@ -14,6 +14,7 @@ import {
   Settings,
   Store,
   MessageSquare,
+  ShieldCheck,
 } from 'lucide-react'
 
 const navigation = [
@@ -26,6 +27,7 @@ const navigation = [
   { name: 'Eventos', href: '/admin-panel/events', icon: Calendar },
   { name: 'Promociones', href: '/admin-panel/promotions', icon: Tag },
   { name: 'Categorías', href: '/admin-panel/categories', icon: FolderOpen },
+  { name: 'Políticas de cancelación', href: '/admin-panel/cancellation-policies', icon: ShieldCheck },
   { name: 'Configuración', href: '/admin-panel/settings', icon: Settings },
 ]
 
