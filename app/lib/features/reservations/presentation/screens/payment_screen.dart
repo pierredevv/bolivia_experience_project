@@ -48,13 +48,12 @@ class PaymentScreen extends ConsumerStatefulWidget {
   ConsumerState<PaymentScreen> createState() => _PaymentScreenState();
 }
 
-enum _PaymentPhase { awaiting, completed, error }
+enum _PaymentPhase { awaiting, completed, expired, error }
 
 class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   _PaymentPhase _phase = _PaymentPhase.awaiting;
   String? _error;
   Timer? _pollTimer;
-  int _secondsLeft = 900; // 15 min por defecto
 
   // Estado mutable del pago actual (se actualiza al recrear con otro proveedor).
   late String _paymentId;
@@ -63,8 +62,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   String? _clientSecret;
   String? _payUrl;
   bool _recreating = false;
+  bool _refunded = false;
 
-  static const _paidStatuses = {'held', 'released', 'completed', 'refunded'};
+  static const _paidStatuses = {'held', 'released', 'completed'};
 
   @override
   void initState() {
@@ -74,18 +74,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     _qrData = widget.qrData;
     _clientSecret = widget.clientSecret;
     _payUrl = widget.payUrl;
-    _initCountdown();
     _startPolling();
-  }
-
-  void _initCountdown() {
-    final expiresAt = widget.expiresAt;
-    if (expiresAt != null) {
-      final diff = expiresAt.difference(DateTime.now());
-      if (diff.inSeconds > 0) {
-        _secondsLeft = diff.inSeconds;
-      }
-    }
   }
 
   @override
@@ -108,16 +97,24 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         final status = await service.getPaymentStatus(_paymentId);
         if (!mounted) return;
         final paymentStatus = status['status']?.toString() ?? 'pending';
-        setState(() {
-          if (_secondsLeft > 0) _secondsLeft = _secondsLeft > 5 ? _secondsLeft - 5 : 0;
-        });
-        if (_paidStatuses.contains(paymentStatus)) {
-          timer.cancel();
-          setState(() => _phase = _PaymentPhase.completed);
-          ref.read(reservationsProvider.notifier).loadAll();
-        }
+        // Aunque siga pendiente, redibuja para actualizar el plazo restante.
+        if (!_applyFinalStatus(paymentStatus)) setState(() {});
       } catch (_) {}
     });
+  }
+
+  /// Pasa a la pantalla final si el pago terminó. `cancelled` y `refunded`
+  /// significan que la reserva venció: nunca deben verse como pagadas.
+  bool _applyFinalStatus(String status) {
+    final paid = _paidStatuses.contains(status);
+    if (!paid && status != 'cancelled' && status != 'refunded') return false;
+    _pollTimer?.cancel();
+    setState(() {
+      _phase = paid ? _PaymentPhase.completed : _PaymentPhase.expired;
+      _refunded = status == 'refunded';
+    });
+    ref.read(reservationsProvider.notifier).loadAll();
+    return true;
   }
 
   Future<void> _markPaid() async {
@@ -127,11 +124,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final result = await service.confirmPayment(_paymentId);
       if (!mounted) return;
       final status = result['status']?.toString() ?? 'pending';
-      if (_paidStatuses.contains(status)) {
-        _pollTimer?.cancel();
-        setState(() => _phase = _PaymentPhase.completed);
-        ref.read(reservationsProvider.notifier).loadAll();
-      } else {
+      if (!_applyFinalStatus(status)) {
         // El proveedor aún no confirma el cargo (p.ej. 3DS pendiente o la sheet
         // se cerró sin completar). El polling lo detectará automáticamente.
         setState(() {
@@ -259,7 +252,6 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         _qrData = result['qrData']?.toString();
         _clientSecret = result['clientSecret']?.toString();
         _payUrl = result['payUrl']?.toString();
-        _secondsLeft = 900;
         _recreating = false;
       });
       _startPolling();
@@ -275,9 +267,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   }
 
   String _timeLeft() {
-    if (_secondsLeft <= 0) return 'Expirado';
-    final m = _secondsLeft ~/ 60;
-    final s = _secondsLeft % 60;
+    final left = widget.expiresAt!.difference(DateTime.now());
+    if (left.inSeconds <= 0) return 'Expirado';
+    if (left.inHours > 0) return '${left.inHours} h ${left.inMinutes % 60} min';
+    final m = left.inMinutes;
+    final s = left.inSeconds % 60;
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
@@ -327,6 +321,31 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             ],
           ),
         );
+      case _PaymentPhase.expired:
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.timer_off_outlined, size: 56, color: AppColors.error500),
+                const SizedBox(height: 16),
+                Text(
+                  _refunded
+                      ? 'El pago llegó cuando la reserva ya no estaba activa. Te devolvimos el monto completo.'
+                      : 'Esta reserva ya no está activa. Podés reservar de nuevo.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: _goToMyReservations,
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.brandDark, foregroundColor: Colors.white),
+                  child: const Text('Ver mis reservas'),
+                ),
+              ],
+            ),
+          ),
+        );
       case _PaymentPhase.completed:
         return _SuccessView(
           placeName: widget.placeName,
@@ -365,7 +384,6 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             ),
             child: Column(
               children: [
-                // Solo la reserva instantánea tiene plazo de pago.
                 if (widget.expiresAt != null)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -379,7 +397,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                         const Icon(Icons.timer_outlined, size: 16, color: AppColors.brandDark),
                         const SizedBox(width: 6),
                         Text(
-                          'Válido por ${_timeLeft()}',
+                          'Tiempo para pagar: ${_timeLeft()}',
                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.brandDark),
                         ),
                       ],

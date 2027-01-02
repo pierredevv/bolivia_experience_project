@@ -62,6 +62,12 @@ const CONFIG_FIELDS: { key: string; label: string; description: string; step: st
     step: '1',
   },
   {
+    key: 'solicitud_payment_hours',
+    label: 'Horas para pagar (solicitud confirmada)',
+    description: 'Tiempo para pagar desde que el socio confirma. Si la reserva empieza antes, vence al empezar.',
+    step: '1',
+  },
+  {
     key: 'escrow_auto_release_hours',
     label: 'Horas para liberar el escrow automáticamente',
     description: 'Tras marcar una reserva como completada/no-show, el pago se libera solo después de este tiempo.',

@@ -19,6 +19,9 @@ import { CreateReservationDto } from "./dto";
 // Tipado real: con `any` el compilador no avisó de que faltaba idempotencyKey.
 type Tx = Prisma.TransactionClient;
 
+// Bolivia es UTC-4 todo el año.
+const BOLIVIA_OFFSET_MS = 4 * 36e5;
+
 @Injectable()
 export class ReservationsService {
   private readonly logger = new Logger(ReservationsService.name);
@@ -247,6 +250,30 @@ export class ReservationsService {
     const dt = new Date(date);
     if (!Number.isNaN(h)) dt.setUTCHours(h, Number.isNaN(m) ? 0 : m, 0, 0);
     return dt;
+  }
+
+  // Plazo para pagar una solicitud confirmada: las horas configuradas o, si la
+  // reserva empieza antes, hasta que empiece. `serviceDateTime` toma la hora
+  // como UTC; aquí hace falta el instante real, en hora de Bolivia.
+  private async paymentDeadline(date: Date, time: string): Promise<Date> {
+    const start =
+      this.serviceDateTime(date, time).getTime() + BOLIVIA_OFFSET_MS;
+    if (start <= Date.now()) {
+      throw new BadRequestException("La fecha de esta reserva ya pasó");
+    }
+    const hours = await this.config.getInt("solicitud_payment_hours", 24);
+    return new Date(Math.min(Date.now() + hours * 36e5, start));
+  }
+
+  private formatDeadline(deadline: Date): string {
+    return new Intl.DateTimeFormat("es-BO", {
+      timeZone: "America/La_Paz",
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(deadline);
   }
 
   private isSqlite(): boolean {
@@ -510,37 +537,76 @@ export class ReservationsService {
   async expireOverdue() {
     const now = new Date();
     const overdue = await this.prisma.reservation.findMany({
-      where: { status: "pending", responseDeadline: { lt: now } },
+      where: {
+        responseDeadline: { lt: now },
+        OR: [
+          { status: "pending" },
+          {
+            status: "confirmed",
+            modalidad: "solicitud",
+            payments: { some: { status: "pending" } },
+          },
+        ],
+      },
+      include: { product: { select: { name: true, socioId: true } } },
     });
     let count = 0;
     for (const r of overdue) {
-      await this.prisma.$transaction(async (tx) => {
-        await tx.reservation.update({
-          where: { id: r.id },
-          data: { status: "expirada" },
-        });
-        if (r.modalidad === "instantanea") {
-          await tx.payment.updateMany({
-            where: { reservationId: r.id, status: "pending" },
-            data: { status: "cancelled" },
-          });
-        }
-      });
+      const awaitingPayment =
+        r.modalidad === "instantanea" || r.status === "confirmed";
+      const expired = await this.prisma.$transaction((tx) =>
+        this.expireReservation(tx, r, awaitingPayment),
+      );
+      if (!expired) continue;
+
       await this.notifications.notify(r.userId, {
-        title:
-          r.modalidad === "instantanea"
-            ? "Pago expirado"
-            : "Solicitud expirada",
-        body:
-          r.modalidad === "instantanea"
-            ? "No completaste el pago a tiempo. Tu reserva fue cancelada."
-            : "El socio no respondió a tiempo. Tu solicitud fue cancelada.",
+        title: awaitingPayment ? "Pago expirado" : "Solicitud expirada",
+        body: awaitingPayment
+          ? "No completaste el pago a tiempo. Tu reserva fue cancelada."
+          : "El socio no respondió a tiempo. Tu solicitud fue cancelada.",
         type: "reservation_expired",
         data: JSON.stringify({ reservationId: r.id, modalidad: r.modalidad }),
       });
+      if (r.status === "confirmed" && r.product) {
+        await this.notifications.notify(r.product.socioId, {
+          title: "Reserva liberada",
+          body: `El cliente no pagó a tiempo su reserva en ${r.product.name}. El cupo quedó libre.`,
+          type: "reservation_expired",
+          data: JSON.stringify({ reservationId: r.id, modalidad: r.modalidad }),
+        });
+      }
       count++;
     }
     return { expired: count };
+  }
+
+  // Cambia el estado solo si nadie lo cambió entretanto: el pago o una
+  // cancelación pueden llegar en el mismo momento en que vence el plazo.
+  private async expireReservation(
+    tx: Tx,
+    reservation: { id: string; status: string },
+    awaitingPayment: boolean,
+  ): Promise<boolean> {
+    if (awaitingPayment) {
+      const cancelled = await tx.payment.updateMany({
+        where: { reservationId: reservation.id, status: "pending" },
+        data: { status: "cancelled" },
+      });
+      if (cancelled.count === 0) {
+        const paid = await tx.payment.findFirst({
+          where: {
+            reservationId: reservation.id,
+            status: { in: ["held", "released"] },
+          },
+        });
+        if (paid) return false;
+      }
+    }
+    const { count } = await tx.reservation.updateMany({
+      where: { id: reservation.id, status: reservation.status },
+      data: { status: "expirada" },
+    });
+    return count > 0;
   }
 
   async findByUser(userId: string) {
@@ -630,6 +696,10 @@ export class ReservationsService {
       );
     }
     const product = reservation.product!;
+    const deadline = await this.paymentDeadline(
+      reservation.date,
+      reservation.time,
+    );
     const totalAmount = this.computeTotal(product, reservation.partySize);
     const charge = await this.buildReservationCharge(product, totalAmount);
 
@@ -648,6 +718,8 @@ export class ReservationsService {
           status: "confirmed",
           respondedAt: new Date(),
           confirmedAt: new Date(),
+          // Desde aquí el plazo es el del cliente para pagar.
+          responseDeadline: deadline,
           totalAmount,
         },
       });
@@ -673,7 +745,7 @@ export class ReservationsService {
 
     await this.notifications.notify(reservation.userId, {
       title: "Reserva confirmada",
-      body: `El socio confirmó tu solicitud en ${product.name}. Completá el pago para asegurar tu lugar.`,
+      body: `El socio confirmó tu solicitud en ${product.name}. Tenés hasta el ${this.formatDeadline(deadline)} para pagar; después se libera el lugar.`,
       type: "reservation_confirmed",
       data: JSON.stringify({
         reservationId: result.id,

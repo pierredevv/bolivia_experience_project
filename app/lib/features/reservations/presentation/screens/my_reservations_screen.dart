@@ -142,9 +142,7 @@ class _ReservationsTab extends StatelessWidget {
       'provider': payment?['provider']?.toString(),
       'clientSecret': payment?['paymentIntentClientSecret']?.toString(),
       'payUrl': payment?['payUrl']?.toString(),
-      // En una solicitud ese plazo era el del socio para responder.
-      'expiresAt':
-          r.isInstantanea ? r.responseDeadline?.toIso8601String() : null,
+      'expiresAt': r.responseDeadline?.toIso8601String(),
     });
   }
 
@@ -242,10 +240,11 @@ class _ReservationsTab extends StatelessWidget {
                       style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
                 ],
               ),
-              if (r.isSolicitud && r.status == 'pending' && r.responseDeadline != null) ...[
+              if (r.responseDeadline != null &&
+                  (r.needsPayment || (r.isSolicitud && r.status == 'pending'))) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'Plazo de respuesta: ${_formatDeadline(r.responseDeadline!)}',
+                  '${r.needsPayment ? 'Plazo para pagar' : 'Plazo de respuesta'}: ${_formatDeadline(r.responseDeadline!)}',
                   style: const TextStyle(fontSize: 12, color: AppColors.brandGold, fontWeight: FontWeight.w600),
                 ),
               ],

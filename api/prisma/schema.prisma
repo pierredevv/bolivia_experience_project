@@ -437,7 +437,7 @@ model Reservation {
   status        String    @default("pending")
   // Modalidad capturada al crear: instantanea | solicitud
   modalidad     String    @default("instantanea")
-  // Solicitud manual: plazo de respuesta
+  // Plazo vigente: del socio para responder o, si toca pagar, del cliente para pagar
   responseDeadline DateTime? @map("response_deadline")
   respondedAt   DateTime? @map("responded_at")
   confirmedAt   DateTime? @map("confirmed_at")

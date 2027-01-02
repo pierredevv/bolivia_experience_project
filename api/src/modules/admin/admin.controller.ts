@@ -163,6 +163,7 @@ export class AdminController {
       exchange_rate_usd_bob: 6.96,
       commission_rate: 0.1,
       instantanea_payment_minutes: 15,
+      solicitud_payment_hours: 24,
       escrow_auto_release_hours: 48,
     };
     const entries = await Promise.all(
