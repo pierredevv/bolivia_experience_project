@@ -1,4 +1,5 @@
 import axios from 'axios'
+import type { ArPlaceInput } from '../types'
 
 const api = axios.create({
   baseURL: '/api/v1',
@@ -133,6 +134,14 @@ export const adminApi = {
   updateCancellationPolicy: (id: string, data: any) =>
     api.put(`/admin/cancellation-policies/${id}`, data),
   deleteCancellationPolicy: (id: string) => api.delete(`/admin/cancellation-policies/${id}`),
+}
+
+// Realidad aumentada (Módulo 16)
+export const arPlacesApi = {
+  getAll: () => api.get('/admin/ar-places'),
+  create: (data: ArPlaceInput) => api.post('/admin/ar-places', data),
+  update: (id: string, data: ArPlaceInput) => api.put(`/admin/ar-places/${id}`, data),
+  delete: (id: string) => api.delete(`/admin/ar-places/${id}`),
 }
 
 // Support (Módulo 7)

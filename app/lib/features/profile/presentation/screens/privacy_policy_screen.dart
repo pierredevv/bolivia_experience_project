@@ -67,6 +67,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               '• Contenido generado por el usuario: reseñas, calificaciones, comentarios y fotos que publiques.\n'
               '• Datos de ubicación: cuando autorizas el acceso, recopilamos tu ubicación actual para mostrarte '
               'lugares cercanos y funcionalidades basadas en tu posición.\n'
+              '• Cámara: la realidad aumentada usa la imagen solo en tu teléfono; no se guarda ni se envía.\n'
               '• Datos de uso: estadísticas de interacción con la aplicación, páginas visitadas, '
               'funcionalidades utilizadas y tiempo de sesión.\n'
               '• Información del dispositivo: modelo, sistema operativo, versión de la aplicación y '

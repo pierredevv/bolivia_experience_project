@@ -35,6 +35,7 @@ import { GamificationModule } from "./modules/gamification/gamification.module";
 import { SupportModule } from "./modules/support/support.module";
 import { TravelTipsModule } from "./modules/travel-tips/travel-tips.module";
 import { EfemeridesModule } from "./modules/efemerides/efemerides.module";
+import { ArPlacesModule } from "./modules/ar-places/ar-places.module";
 import { HealthController } from "./common/controllers/health.controller";
 import configuration from "./config/configuration";
 
@@ -91,6 +92,7 @@ import configuration from "./config/configuration";
     SupportModule,
     TravelTipsModule,
     EfemeridesModule,
+    ArPlacesModule,
   ],
   controllers: [HealthController],
   providers: [

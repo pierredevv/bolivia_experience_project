@@ -15,6 +15,7 @@ import {
   Store,
   MessageSquare,
   ShieldCheck,
+  ScanEye,
 } from 'lucide-react'
 
 const navigation = [
@@ -22,6 +23,7 @@ const navigation = [
   { name: 'Empresas', href: '/admin-panel/businesses', icon: Store },
   { name: 'Usuarios', href: '/admin-panel/users', icon: Users },
   { name: 'Lugares', href: '/admin-panel/places', icon: MapPin },
+  { name: 'Realidad aumentada', href: '/admin-panel/ar-places', icon: ScanEye },
   { name: 'Reseñas', href: '/admin-panel/reviews', icon: Star },
   { name: 'Soporte', href: '/admin-panel/support', icon: MessageSquare },
   { name: 'Eventos', href: '/admin-panel/events', icon: Calendar },

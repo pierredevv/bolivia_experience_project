@@ -1,6 +1,7 @@
 ﻿import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { seedEfemerides } from './seed-efemerides';
+import { seedArPlaces } from './seed-ar-places';
 
 const prisma = new PrismaClient();
 
@@ -1746,6 +1747,7 @@ await prisma.reservation.deleteMany();
     places.push(place);
   }
   console.log(`Created ${places.length} places`);
+  console.log(`Created ${await seedArPlaces(prisma)} AR places`);
 
   // â”€â”€ Place Photos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const photoUrls = [

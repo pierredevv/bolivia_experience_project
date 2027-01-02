@@ -58,6 +58,7 @@ import '../features/support/presentation/screens/support_tickets_screen.dart';
 import '../features/support/presentation/screens/create_ticket_screen.dart';
 import '../features/support/presentation/screens/support_ticket_detail_screen.dart';
 import '../features/support/data/support_service.dart';
+import '../features/ar/presentation/screens/ar_screen.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -165,6 +166,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/nearby',
         builder: (context, state) => const NearbyScreen(),
+      ),
+      GoRoute(
+        path: '/ar',
+        builder: (context, state) => const ArScreen(),
       ),
       GoRoute(
         path: '/places/:id',

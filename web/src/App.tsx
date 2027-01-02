@@ -16,6 +16,7 @@ const AdminEvents = lazy(() => import('./pages/admin/Events'))
 const AdminPromotions = lazy(() => import('./pages/admin/Promotions'))
 const AdminCategories = lazy(() => import('./pages/admin/Categories'))
 const AdminCancellationPolicies = lazy(() => import('./pages/admin/CancellationPolicies'))
+const AdminArPlaces = lazy(() => import('./pages/admin/ArPlaces'))
 const AdminSettings = lazy(() => import('./pages/admin/Settings'))
 const AdminBusinesses = lazy(() => import('./pages/admin/Businesses'))
 const AdminSupport = lazy(() => import('./pages/admin/Support'))
@@ -89,6 +90,7 @@ function App() {
               <Route path="promotions" element={<AdminPromotions />} />
               <Route path="categories" element={<AdminCategories />} />
               <Route path="cancellation-policies" element={<AdminCancellationPolicies />} />
+              <Route path="ar-places" element={<AdminArPlaces />} />
               <Route path="settings" element={<AdminSettings />} />
             </Route>
           </Route>

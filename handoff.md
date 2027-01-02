@@ -4,17 +4,16 @@
 
 ## Dónde estamos
 
-- Módulos 1 a 15 y 17 terminados. Falta el 16 (Realidad aumentada).
-- PR #1 (`fix/auditoria-pagos-ci-postgres` → `develop`): pagos, reembolsos, precios, sesión, CI y
-  PostgreSQL. CI en verde, sin fusionar.
-- PR #2 (`chore/continuidad-sesiones`): `AGENTS.md`, esta hoja y Flutter en el CI.
-- PR del Módulo 15 (`feat/modulo-15-efemerides`): tarjeta "El día de hoy" en el inicio.
-- Los tres están encadenados: fusionar en ese orden.
+- Los 17 módulos del plan están programados. El 16 (realidad aumentada) está en la rama
+  `feat/modulo-16-realidad-aumentada`, con PR a `develop` pendiente de fusionar.
+- PR #1 (pagos, CI, PostgreSQL), #2 (continuidad) y #3 (efemérides): fusionados en `develop`.
 
 ## Siguiente paso
 
-Fusionar los PR y seguir con el Módulo 16 — Realidad aumentada. Antes de programar, escribir su
-especificación y evaluar el plugin de AR: es lo más experimental del plan.
+1. Probar la realidad aumentada en un teléfono Android, al aire libre y cerca de la plaza 24 de
+   Septiembre: que cada etiqueta caiga sobre su lugar, los permisos y volver de segundo plano.
+   Si las etiquetas se corren hacia los bordes, ajustar `CameraPose.fieldOfView`.
+2. Fusionar el PR y elegir entre las decisiones abiertas y `plans/polishing-backlog.md`.
 
 ## Decisiones abiertas (las toma el usuario)
 
@@ -26,15 +25,17 @@ especificación y evaluar el plugin de AR: es lo más experimental del plan.
 
 ## Sin probar
 
-- Cobros y reembolsos reales con Stripe y PayPal, la app en un teléfono, la imagen Docker y el despliegue.
+- Cobros y reembolsos reales con Stripe y PayPal, la app en un teléfono (incluida la cámara y la
+  brújula de la realidad aumentada), la imagen Docker y el despliegue.
 
 ## Notas
 
 - La base local necesita una vez, desde `api/`:
-  `npx prisma db push && npx prisma generate && npm run seed:efemerides`.
+  `npx prisma db push && npx prisma generate && npm run seed:efemerides && npm run seed:ar`.
 - Una base PostgreSQL creada con `db push` necesita una vez:
   `npx prisma migrate resolve --applied 20270101000000_init`.
-- GitGuardian falla en el PR #1 por la contraseña del PostgreSQL temporal del CI: no es un secreto real.
+- El ajuste de la brújula (`magneticDeclination`) vale hasta 2030: después hay que recalcularlo.
+- GitGuardian falla por la contraseña del PostgreSQL temporal del CI: no es un secreto real.
 
 ## Historial
 
