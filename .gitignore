@@ -87,3 +87,10 @@ npm-debug.log*
 # Server runtime logs
 api/server_log.txt
 api/server_log_err.txt
+
+# Mapa de código local de graphify
+graphify-out/
+
+# Ajustes personales de Claude Code
+.claude/settings.local.json
+CLAUDE.local.md

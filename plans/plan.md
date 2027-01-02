@@ -316,7 +316,7 @@ Hacer los 3 sub-trabajos (íconos, eventos, zonas) en una sola pasada sobre el a
 | Módulo 10 — Clima mejorado | ✅ | Ver Módulo 10 arriba |
 | Módulo 11 — Perfil mejorado | ✅ | Ver Módulo 11 abajo |
 | Módulo 12 — IA conversacional (chat) | ✅ | Ver Módulo 12 abajo |
-| Módulo 13 — Armado de viaje mejorado | ✅ Completado | Ver evidencia Módulo 13 arriba (hub) + detalle en `handoff.md` "Sesión 13" |
+| Módulo 13 — Armado de viaje mejorado | ✅ Completado | Ver evidencia Módulo 13 arriba (hub) + detalle en `docs/handoffs/HANDOFF_2026-09-25_MODULOS_7_A_14.md` |
 | Módulo 14 — Tips de viaje | ✅ Completado | Ver Módulo 14 abajo |
 | Módulo 15 — Efemérides | ⏳ | — |
 | Módulo 16 — Realidad aumentada | ⏳ | — |
