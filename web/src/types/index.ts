@@ -55,6 +55,22 @@ export interface Place {
   }
 }
 
+/** Sin coordenadas propias usa las de su lugar. */
+export interface ArPlaceInput {
+  title: string
+  description: string
+  source: string
+  placeId: string | null
+  latitude: number | null
+  longitude: number | null
+  isActive: boolean
+}
+
+export interface ArPlace extends ArPlaceInput {
+  id: string
+  place: Pick<Place, 'id' | 'name' | 'latitude' | 'longitude'> | null
+}
+
 export interface PlacePhoto {
   id: string
   placeId: string

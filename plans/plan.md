@@ -282,6 +282,8 @@ Hacer los 3 sub-trabajos (íconos, eventos, zonas) en una sola pasada sobre el a
 2. Endpoint admin CRUD para que el equipo administrativo cargue y edite esta información (la IA puede asistir en la redacción, pero la carga final la controla el equipo admin para evitar confusiones).
 3. Integrar cámara con reconocimiento/AR en la app (evaluar plugin `ar_flutter` o equivalente).
 
+**Completado**: RA por ubicación, sin reconocimiento de imagen. Evaluación, decisiones y evidencia en `plans/specs/modulo-16-realidad-aumentada.md`. Falta probarla en un teléfono.
+
 ---
 
 ## Módulo 17 — Catálogo de lugares
@@ -321,5 +323,5 @@ Hacer los 3 sub-trabajos (íconos, eventos, zonas) en una sola pasada sobre el a
 | Módulo 13 — Armado de viaje mejorado | ✅ Completado | Ver evidencia Módulo 13 arriba (hub) + detalle en `docs/handoffs/HANDOFF_2026-09-25_MODULOS_7_A_14.md` |
 | Módulo 14 — Tips de viaje | ✅ Completado | Ver Módulo 14 abajo |
 | Módulo 15 — Efemérides | ✅ Completado | `plans/specs/modulo-15-efemerides.md` |
-| Módulo 16 — Realidad aumentada | ⏳ | — |
+| Módulo 16 — Realidad aumentada | ✅ Completado (sin probar en teléfono) | `plans/specs/modulo-16-realidad-aumentada.md` |
 | Módulo 17 — Catálogo de lugares | ✅ Ya implementado (solo regresión) | — |

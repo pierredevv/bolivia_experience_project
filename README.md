@@ -122,13 +122,14 @@ docker-compose up -d
 # Nginx: http://localhost:80
 ```
 
-### Cargar las efemérides en una base existente
+### Cargar las efemérides y la realidad aumentada en una base existente
 
-Desde `api/`. No borra datos (el seed general vacía la base):
+Desde `api/`. No borra datos (el seed general vacía la base) ni pisa los puntos ya editados:
 
 ```bash
 npx prisma db push && npx prisma generate   # solo SQLite; PostgreSQL usa migrate deploy
 npm run seed:efemerides
+npm run seed:ar
 ```
 
 ### Cambios en el esquema de datos
@@ -184,6 +185,7 @@ con el esquema, marcarla una vez con
 | Notifications | GET, /unread/count, /:id/read, /read-all | JWT |
 | Weather | /current, /forecast | No |
 | Efemérides | /today (`city`, `date`) | No |
+| Realidad aumentada | /ar-places/nearby (`latitude`, `longitude`, `radius`); CRUD en /admin/ar-places | No/Admin |
 | Health | /health | No |
 
 **Documentación Swagger:** http://localhost:3000/docs

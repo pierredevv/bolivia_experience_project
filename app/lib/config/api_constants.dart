@@ -100,6 +100,9 @@ class ApiConstants {
   // Efemérides
   static const efemeridesToday = '/efemerides/today';
 
+  // Realidad aumentada
+  static const arPlacesNearby = '/ar-places/nearby';
+
   // Trips
   static const trips = '/trips';
 

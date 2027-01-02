@@ -148,37 +148,21 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       const SizedBox(height: 14),
 
                       // ── Cerca de ti ───────────────────────────────────────
-                      GestureDetector(
-                        onTap: () => context.push('/nearby'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: _brandEmerald.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                                color: _brandEmerald.withValues(alpha: 0.25)),
+                      const Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _ShortcutChip(
+                            icon: Icons.near_me_rounded,
+                            label: 'Cerca de ti',
+                            route: '/nearby',
                           ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.near_me_rounded,
-                                  size: 16, color: _brandEmerald),
-                              SizedBox(width: 8),
-                              Text(
-                                'Cerca de ti',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: _brandEmerald,
-                                ),
-                              ),
-                              SizedBox(width: 4),
-                              Icon(Icons.chevron_right_rounded,
-                                  size: 16, color: _brandEmerald),
-                            ],
+                          _ShortcutChip(
+                            icon: Icons.view_in_ar_rounded,
+                            label: 'Realidad aumentada',
+                            route: '/ar',
                           ),
-                        ),
+                        ],
                       ),
                       const SizedBox(height: 14),
                     ],
@@ -633,6 +617,52 @@ class _ImagePlaceholder extends StatelessWidget {
       color: _borderSubtle,
       child: const Center(
         child: Icon(Icons.image_outlined, color: _textSecondary, size: 32),
+      ),
+    );
+  }
+}
+
+/// Acceso directo a otra pantalla, debajo del buscador.
+class _ShortcutChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String route;
+
+  const _ShortcutChip({
+    required this.icon,
+    required this.label,
+    required this.route,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => context.push(route),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: _brandEmerald.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _brandEmerald.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: _brandEmerald),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: _brandEmerald,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right_rounded,
+                size: 16, color: _brandEmerald),
+          ],
+        ),
       ),
     );
   }
