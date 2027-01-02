@@ -349,6 +349,8 @@ describe("ReservationsService", () => {
         partySize: 2,
         status: "pending",
         modalidad: "solicitud",
+        date: new Date(Date.now() + 30 * 864e5),
+        time: "19:00",
         product: {
           id: "prod-1",
           socioId: "socio-1",
@@ -407,7 +409,7 @@ describe("ReservationsService", () => {
         partySize: 2,
         status: "pending",
         modalidad: "solicitud",
-        date: new Date("2026-08-15"),
+        date: new Date(Date.now() + 30 * 864e5),
         time: "19:00",
         product: {
           id: "prod-1",
@@ -421,7 +423,7 @@ describe("ReservationsService", () => {
       mockTx.reservation.count.mockResolvedValue(2);
 
       await expect(service.confirm("socio-1", "res-1")).rejects.toThrow(
-        BadRequestException,
+        "Sin cupo disponible",
       );
     });
   });

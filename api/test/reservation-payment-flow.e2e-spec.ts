@@ -6,6 +6,7 @@ import { TransformInterceptor } from '../src/common/interceptors/transform.inter
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { PlatformConfigService } from '../src/modules/platform-config/platform-config.service';
+import { ReservationsService } from '../src/modules/reservations/reservations.service';
 import { StripeProvider } from '../src/modules/payments/providers/stripe.provider';
 
 /**
@@ -127,6 +128,7 @@ describe('Reserva y pago (e2e)', () => {
       ]),
     });
     await make('solicitud', { modalidadReserva: 'solicitud', price: 80 });
+    await make('unCupo', { modalidadReserva: 'solicitud', price: 80, capacity: 1 });
   }, 90000);
 
   beforeEach(() => stripe.refund.mockReset().mockResolvedValue(undefined));
@@ -210,6 +212,113 @@ describe('Reserva y pago (e2e)', () => {
     });
     expect(row.status).toBe('confirmed');
     expect(row.payments[0].status).toBe('held');
+  });
+
+  describe('plazo para pagar una solicitud confirmada', () => {
+    const row = (id: string) =>
+      prisma.reservation.findUniqueOrThrow({ where: { id }, include: { payments: true } });
+    const expire = () => app.get(ReservationsService).expireOverdue();
+    const makeOverdue = (id: string) =>
+      prisma.reservation.update({
+        where: { id },
+        data: { responseDeadline: new Date(Date.now() - 1000) },
+      });
+    const confirmed = async (time: string, product = 'solicitud') => {
+      const r = await reserve(product, 2, time);
+      const res = await post(`/reservations/${r.id}/confirm`, partner).expect(201);
+      return { id: r.id as string, payment: res.body.data.payment };
+    };
+
+    it('da 24 horas desde la confirmación', async () => {
+      const r = await confirmed('08:00');
+      const left = (await row(r.id)).responseDeadline!.getTime() - Date.now();
+      expect(left).toBeGreaterThan(23.9 * 36e5);
+      expect(left).toBeLessThanOrEqual(24 * 36e5);
+    });
+
+    it('vence al empezar la reserva, en hora de Bolivia, si es antes', async () => {
+      const start = new Date(Date.now() + 3 * 36e5);
+      start.setUTCSeconds(0, 0);
+      const local = new Date(start.getTime() - 4 * 36e5).toISOString();
+      const r = await reserve('solicitud', 2, '08:30');
+      await prisma.reservation.update({
+        where: { id: r.id },
+        data: { date: new Date(local.slice(0, 10)), time: local.slice(11, 16) },
+      });
+      await post(`/reservations/${r.id}/confirm`, partner).expect(201);
+      expect((await row(r.id)).responseDeadline).toEqual(start);
+    });
+
+    it('no se puede confirmar una reserva que ya empezó', async () => {
+      const r = await reserve('solicitud', 2, '08:45');
+      await prisma.reservation.update({
+        where: { id: r.id },
+        data: { date: new Date(Date.now() - 3 * 864e5) },
+      });
+      await post(`/reservations/${r.id}/confirm`, partner).expect(400);
+    });
+
+    it('si vence sin pago, libera el cupo y avisa a los dos', async () => {
+      const r = await confirmed('09:00', 'unCupo');
+      const second = await reserve('unCupo', 2, '09:00');
+      await post(`/reservations/${second.id}/confirm`, partner).expect(400);
+
+      await makeOverdue(r.id);
+      await expire();
+
+      const after = await row(r.id);
+      expect(after.status).toBe('expirada');
+      expect(after.payments[0].status).toBe('cancelled');
+      for (const user of [client, partner]) {
+        const notices = await prisma.notification.count({
+          where: { userId: user.id, type: 'reservation_expired', data: { contains: r.id } },
+        });
+        expect(notices).toBe(1);
+      }
+      await post(`/reservations/${second.id}/confirm`, partner).expect(201);
+    });
+
+    it('pagada no vence', async () => {
+      const r = await confirmed('09:15');
+      await post(`/payments/${r.payment.id}/confirm`, client).expect(201);
+      await makeOverdue(r.id);
+      await expire();
+      expect((await row(r.id)).status).toBe('confirmed');
+    });
+
+    it('si el pago entra tras vencer, se devuelve entero y una sola vez', async () => {
+      const r = await confirmed('09:30');
+      await makeOverdue(r.id);
+      await expire();
+
+      const late = await post(`/payments/${r.payment.id}/confirm`, client).expect(201);
+      expect(late.body.data.status).toBe('refunded');
+      await post('/payments/webhook/stripe', client, {
+        id: `evt_${run}`,
+        type: 'payment_intent.succeeded',
+        data: { object: { id: r.payment.providerTransactionId } },
+      }).expect(200);
+
+      expect(stripe.refund).toHaveBeenCalledTimes(1);
+      const after = await row(r.id);
+      expect(after.status).toBe('expirada');
+      expect(after.payments[0].status).toBe('refunded');
+      expect(Number(after.payments[0].refundAmount)).toBe(Number(after.payments[0].amount));
+    });
+
+    it('pagar y vencer a la vez nunca deja un cobro sin reserva', async () => {
+      for (const time of ['20:00', '20:10', '20:20', '20:30']) {
+        const r = await confirmed(time);
+        await makeOverdue(r.id);
+        stripe.refund.mockClear();
+        await Promise.all([expire(), post(`/payments/${r.payment.id}/confirm`, client)]);
+        const { status, payments } = await row(r.id);
+        expect([
+          ['confirmed', 'held', 0],
+          ['expirada', 'refunded', 1],
+        ]).toContainEqual([status, payments[0].status, stripe.refund.mock.calls.length]);
+      }
+    });
   });
 
   it('el refresh token solo renueva la sesión de su dueño', async () => {

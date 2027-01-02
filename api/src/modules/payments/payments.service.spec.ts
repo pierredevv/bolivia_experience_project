@@ -2,8 +2,10 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { PaymentsService } from "./payments.service";
 import { PrismaService } from "../../prisma/prisma.service";
 import { PlatformConfigService } from "../platform-config/platform-config.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { PaymentProviderRegistry } from "./providers/payment-provider-registry.service";
 import {
+  BadGatewayException,
   BadRequestException,
   ForbiddenException,
   NotFoundException,
@@ -25,7 +27,10 @@ describe("PaymentsService", () => {
 
   const mockRegistry = {
     getProvider: jest.fn().mockResolvedValue(mockProvider),
+    getConfiguredProvider: jest.fn().mockResolvedValue(mockProvider),
   };
+
+  const mockNotifications = { notify: jest.fn().mockResolvedValue({}) };
 
   const mockPrisma = {
     payment: {
@@ -33,6 +38,7 @@ describe("PaymentsService", () => {
       findUnique: jest.fn(),
       findFirst: jest.fn().mockResolvedValue(null),
       update: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       findMany: jest.fn(),
     },
     reservation: {
@@ -59,6 +65,7 @@ describe("PaymentsService", () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: PlatformConfigService, useValue: mockConfig },
         { provide: PaymentProviderRegistry, useValue: mockRegistry },
+        { provide: NotificationsService, useValue: mockNotifications },
       ],
     }).compile();
 
@@ -393,7 +400,7 @@ describe("PaymentsService", () => {
       const result = await service.confirmPayment("PAY-123", "user-1");
 
       expect(mockProvider.retrievePaymentIntent).toHaveBeenCalledWith("pi_123");
-      expect(mockPrisma.payment.update).toHaveBeenCalledWith(
+      expect(mockPrisma.payment.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ status: "held" }),
         }),
@@ -415,8 +422,8 @@ describe("PaymentsService", () => {
 
       const result = await service.confirmPayment("PAY-123", "user-1");
 
-      expect(mockPrisma.payment.update).not.toHaveBeenCalled();
-      expect(result.requiresAction).toBe(true);
+      expect(mockPrisma.payment.updateMany).not.toHaveBeenCalled();
+      expect(result).toHaveProperty("requiresAction", true);
     });
 
     it("should confirm the linked reservation when type is reservation", async () => {
@@ -529,6 +536,54 @@ describe("PaymentsService", () => {
         expect.objectContaining({ where: { providerTransactionId: "pi_123" } }),
       );
       expect(result.status).toBe("held");
+    });
+  });
+
+  describe("pago cobrado después de vencer la reserva", () => {
+    const late = {
+      id: "PAY-LATE",
+      userId: "user-1",
+      status: "cancelled",
+      provider: "stripe",
+      providerTransactionId: "pi_late",
+      reservationId: "res-1",
+      amount: 10,
+    };
+
+    it("devuelve el cobro entero y avisa al usuario", async () => {
+      mockPrisma.payment.findUnique.mockResolvedValue(late);
+
+      const result = await service.confirmPayment("PAY-LATE", "user-1");
+
+      expect(mockProvider.refund).toHaveBeenCalledWith(
+        "pi_late",
+        undefined,
+        "refund:PAY-LATE",
+      );
+      expect(result.status).toBe("refunded");
+      expect(mockNotifications.notify).toHaveBeenCalledTimes(1);
+    });
+
+    it("si el reembolso falla, no lo marca como devuelto", async () => {
+      mockPrisma.payment.findUnique.mockResolvedValue(late);
+      mockProvider.refund.mockRejectedValueOnce(new Error("caido"));
+
+      await expect(
+        service.confirmPayment("PAY-LATE", "user-1"),
+      ).rejects.toThrow(BadGatewayException);
+      expect(mockPrisma.payment.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("si nunca se cobró, no reembolsa nada", async () => {
+      mockPrisma.payment.findUnique.mockResolvedValue(late);
+      mockProvider.retrievePaymentIntent.mockResolvedValue({
+        status: "requires_payment_method",
+      });
+
+      const result = await service.confirmPayment("PAY-LATE", "user-1");
+
+      expect(result.status).toBe("cancelled");
+      expect(mockProvider.refund).not.toHaveBeenCalled();
     });
   });
 

@@ -22,6 +22,7 @@ export const ADMIN_CONFIG_KEYS = [
   "exchange_rate_usd_bob",
   "commission_rate",
   "instantanea_payment_minutes",
+  "solicitud_payment_hours",
   "escrow_auto_release_hours",
 ] as const;
 

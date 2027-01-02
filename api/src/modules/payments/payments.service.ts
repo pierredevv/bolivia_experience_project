@@ -1,11 +1,14 @@
 import {
   Injectable,
+  Logger,
+  BadGatewayException,
   BadRequestException,
   ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { PlatformConfigService } from "../platform-config/platform-config.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { CreatePaymentDto } from "./dto";
 import { PaymentProviderRegistry } from "./providers/payment-provider-registry.service";
 import { PaymentProvider, PaymentCurrency } from "./providers/payment-provider.interface";
@@ -14,10 +17,13 @@ const TERMINAL_PAYMENT_STATUSES = ["held", "released", "refunded", "cancelled"];
 
 @Injectable()
 export class PaymentsService {
+  private readonly logger = new Logger(PaymentsService.name);
+
   constructor(
     private prisma: PrismaService,
     private config: PlatformConfigService,
     private registry: PaymentProviderRegistry,
+    private notifications: NotificationsService,
   ) {}
 
   private async computeEscrow(amount: number) {
@@ -236,17 +242,23 @@ export class PaymentsService {
     if (!payment) throw new NotFoundException("Pago no encontrado");
     if (payment.userId !== userId)
       throw new ForbiddenException("No tienes acceso a este pago");
-    if (TERMINAL_PAYMENT_STATUSES.includes(payment.status)) {
+    // Un pago cancelado se consulta igual: pudo cobrarse después de vencer.
+    const cancelled =
+      payment.status === "cancelled" && payment.providerTransactionId;
+    if (TERMINAL_PAYMENT_STATUSES.includes(payment.status) && !cancelled) {
       return { paymentId, status: payment.status };
     }
 
-    const provider = await this.registry.getProvider(payment.provider);
+    const provider = cancelled
+      ? await this.registry.getConfiguredProvider(payment.provider)
+      : await this.registry.getProvider(payment.provider);
     const intentStatus = await provider.retrievePaymentIntent(
       payment.providerTransactionId!,
     );
     if (intentStatus.status === "succeeded") {
       return this.applyHeld(payment.id);
     }
+    if (cancelled) return { paymentId, status: payment.status };
     return { paymentId, status: "pending", requiresAction: true };
   }
 
@@ -263,9 +275,6 @@ export class PaymentsService {
         `Payment no encontrado para ${providerTransactionId}`,
       );
     }
-    if (TERMINAL_PAYMENT_STATUSES.includes(payment.status)) {
-      return { paymentId: payment.id, status: payment.status };
-    }
     return this.applyHeld(payment.id);
   }
 
@@ -273,24 +282,29 @@ export class PaymentsService {
    * Actualiza el pago a held + confirma la reserva de forma idempotente.
    * Reutilizado por ambos caminos (retrieve del cliente y webhook).
    */
-  private async applyHeld(paymentId: string) {
+  private async applyHeld(
+    paymentId: string,
+  ): Promise<{ paymentId: string; status: string }> {
     const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
     });
     if (!payment) throw new NotFoundException("Pago no encontrado");
+    if (payment.status === "cancelled") return this.refundLatePayment(payment);
     // Guard idempotente: si ya fue procesado, no duplicar efectos.
     if (TERMINAL_PAYMENT_STATUSES.includes(payment.status)) {
       return { paymentId, status: payment.status };
     }
 
-    const updated = await this.prisma.payment.update({
-      where: { id: paymentId },
+    // Condicional: la reserva puede vencer entre la lectura y la escritura.
+    const claimed = await this.prisma.payment.updateMany({
+      where: { id: paymentId, status: payment.status },
       data: {
         status: "held",
         paidAt: new Date(),
         heldAt: new Date(),
       },
     });
+    if (claimed.count === 0) return this.applyHeld(paymentId);
 
     if (payment.type === "reservation" && payment.referenceId) {
       const res = await this.prisma.reservation.findUnique({
@@ -306,6 +320,51 @@ export class PaymentsService {
     }
 
     return { paymentId, status: "held" };
+  }
+
+  /**
+   * El cargo se completó cuando la reserva ya había vencido o se había
+   * cancelado: se devuelve entero. Si el reembolso falla, el pago sigue
+   * "cancelled" y se reintenta en el próximo aviso del cliente o del proveedor.
+   */
+  private async refundLatePayment(payment: any) {
+    try {
+      const provider = await this.registry.getConfiguredProvider(
+        payment.provider,
+      );
+      await provider.refund(
+        payment.providerTransactionId,
+        undefined,
+        `refund:${payment.id}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Pago ${payment.id} cobrado fuera de plazo y SIN reembolsar (${payment.provider}): ${error}`,
+      );
+      throw new BadGatewayException(
+        "Tu reserva ya había vencido y no pudimos devolver el cobro todavía. Intentá de nuevo en unos minutos o escribí a soporte.",
+      );
+    }
+
+    const now = new Date();
+    const { count } = await this.prisma.payment.updateMany({
+      where: { id: payment.id, status: "cancelled" },
+      data: {
+        status: "refunded",
+        paidAt: now,
+        refundedAt: now,
+        refundAmount: payment.amount,
+      },
+    });
+    if (count > 0) {
+      await this.notifications.notify(payment.userId, {
+        title: "Te devolvimos el pago",
+        body: "El pago llegó cuando tu reserva ya no estaba activa. Devolvimos el monto completo.",
+        type: "payment_refunded",
+        data: JSON.stringify({ reservationId: payment.reservationId }),
+      });
+    }
+    return { paymentId: payment.id, status: "refunded" };
   }
 
   async findByUser(userId: string) {

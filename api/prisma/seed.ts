@@ -3648,6 +3648,7 @@ await prisma.reservation.deleteMany();
     { key: 'exchange_rate_usd_bob', value: '6.96' },
     { key: 'commission_rate', value: '0.1' },
     { key: 'instantanea_payment_minutes', value: '15' },
+    { key: 'solicitud_payment_hours', value: '24' },
     // Horas que el pago queda "held" tras completar/no-show antes de que el
     // cron lo libere automáticamente al socio (ver releasePendingEscrow).
     { key: 'escrow_auto_release_hours', value: '48' },
