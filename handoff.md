@@ -4,14 +4,17 @@
 
 ## Dónde estamos
 
-- Módulos 1 a 14 y 17 terminados. Faltan el 15 (Efemérides) y el 16 (Realidad aumentada).
+- Módulos 1 a 15 y 17 terminados. Falta el 16 (Realidad aumentada).
 - PR #1 (`fix/auditoria-pagos-ci-postgres` → `develop`): pagos, reembolsos, precios, sesión, CI y
   PostgreSQL. CI en verde, sin fusionar.
-- Esta rama (`chore/continuidad-sesiones`) sale de la del PR #1: fusionar después de él.
+- PR #2 (`chore/continuidad-sesiones`): `AGENTS.md`, esta hoja y Flutter en el CI.
+- PR del Módulo 15 (`feat/modulo-15-efemerides`): tarjeta "El día de hoy" en el inicio.
+- Los tres están encadenados: fusionar en ese orden.
 
 ## Siguiente paso
 
-Módulo 15 — Efemérides, según `plans/plan.md`.
+Fusionar los PR y seguir con el Módulo 16 — Realidad aumentada. Antes de programar, escribir su
+especificación y evaluar el plugin de AR: es lo más experimental del plan.
 
 ## Decisiones abiertas (las toma el usuario)
 
@@ -27,6 +30,8 @@ Módulo 15 — Efemérides, según `plans/plan.md`.
 
 ## Notas
 
+- La base local necesita una vez, desde `api/`:
+  `npx prisma db push && npx prisma generate && npm run seed:efemerides`.
 - Una base PostgreSQL creada con `db push` necesita una vez:
   `npx prisma migrate resolve --applied 20270101000000_init`.
 - GitGuardian falla en el PR #1 por la contraseña del PostgreSQL temporal del CI: no es un secreto real.

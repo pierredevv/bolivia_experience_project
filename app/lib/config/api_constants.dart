@@ -97,6 +97,9 @@ class ApiConstants {
   // Travel Tips
   static const travelTips = '/travel-tips';
 
+  // Efemérides
+  static const efemeridesToday = '/efemerides/today';
+
   // Trips
   static const trips = '/trips';
 

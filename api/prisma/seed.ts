@@ -1,5 +1,6 @@
 ﻿import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { seedEfemerides } from './seed-efemerides';
 
 const prisma = new PrismaClient();
 
@@ -162,6 +163,8 @@ await prisma.reservation.deleteMany();
     tipsDefs.map((t) => prisma.travelTip.create({ data: t })),
   );
   console.log(`Created ${travelTips.length} travel tips`);
+
+  console.log(`Created ${await seedEfemerides(prisma)} efemerides`);
 
   const [catRestaurantes, catHoteles, catBares, catCafes, catAtracciones, catParques, catMuseos, catComercios, catDeportes, catGastro] = categories;
 

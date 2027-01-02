@@ -122,6 +122,15 @@ docker-compose up -d
 # Nginx: http://localhost:80
 ```
 
+### Cargar las efemérides en una base existente
+
+Desde `api/`. No borra datos (el seed general vacía la base):
+
+```bash
+npx prisma db push && npx prisma generate   # solo SQLite; PostgreSQL usa migrate deploy
+npm run seed:efemerides
+```
+
 ### Cambios en el esquema de datos
 
 `api/prisma/schema.prisma` es la única fuente. Después de editarlo, desde `api/`:
@@ -174,6 +183,7 @@ con el esquema, marcarla una vez con
 | Promotions | CRUD, /active | Empresa/Admin |
 | Notifications | GET, /unread/count, /:id/read, /read-all | JWT |
 | Weather | /current, /forecast | No |
+| Efemérides | /today (`city`, `date`) | No |
 | Health | /health | No |
 
 **Documentación Swagger:** http://localhost:3000/docs
