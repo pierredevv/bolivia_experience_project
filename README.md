@@ -113,6 +113,17 @@ npm run dev
 # Web: http://localhost:5173
 ```
 
+### Clave de Google Maps (app Android)
+
+No va en el repositorio. En `app/android/local.properties` (ignorado por git), agregar en su propia línea:
+
+```properties
+GOOGLE_MAPS_API_KEY=tu-clave
+```
+
+También sirve como variable de entorno. Sin ella la app compila, pero el mapa sale en blanco.
+En Google Cloud, restringir la clave a *Maps SDK for Android* y al paquete y huella SHA-1 de la app.
+
 ### Docker (PostgreSQL)
 
 ```bash
